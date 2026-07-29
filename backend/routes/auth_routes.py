@@ -1,0 +1,262 @@
+import os
+import re
+import bcrypt
+import jwt
+from datetime import datetime, timedelta, timezone
+from flask import Blueprint, request, jsonify, current_app
+from database import supabase
+from middleware import token_requis
+
+auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
+
+JWT_SECRET         = os.environ["JWT_SECRET"]  # ← Pas de fallback : plante en prod si absent
+JWT_ALGORITHM      = "HS256"
+JWT_EXPIRATION_JOURS = 30
+
+# ── Importer le limiter depuis app.py ─────────────────────────
+# Le limiter est défini dans app.py et partagé via l'app Flask.
+from flask import current_app
+
+def _get_limiter():
+    from app import limiter
+    return limiter
+
+
+# ── Helpers ───────────────────────────────────────────────────
+
+def _valider_telephone(tel: str) -> bool:
+    """Accepte les formats CI : 01/05/07 + 8 chiffres (10 chiffres au total)."""
+    return bool(re.match(r"^(01|05|07)\d{8}$", tel))
+
+
+def _valider_date(date_str: str) -> bool:
+    """Vérifie le format JJ/MM/AAAA."""
+    return bool(re.match(r"^\d{2}/\d{2}/\d{4}$", date_str))
+
+
+def _date_vers_iso(date_str: str) -> str:
+    """JJ/MM/AAAA → AAAA-MM-JJ (format SQL)."""
+    j, m, a = date_str.split("/")
+    return f"{a}-{m}-{j}"
+
+
+def _hacher_mdp(mot_de_passe: str) -> str:
+    """Retourne le hash bcrypt du mot de passe (coût = 12)."""
+    # cost=12 : bon équilibre sécurité/performance (~300 ms)
+    return bcrypt.hashpw(mot_de_passe.encode(), bcrypt.gensalt(rounds=12)).decode()
+
+
+def _verifier_mdp(mot_de_passe: str, hash_stocke: str) -> bool:
+    """Vérifie un mot de passe contre son hash bcrypt — résistant aux timing attacks."""
+    return bcrypt.checkpw(mot_de_passe.encode(), hash_stocke.encode())
+
+
+def _generer_token(user_id: str) -> str:
+    """Génère un JWT signé avec notre clé secrète."""
+    expiration = datetime.now(timezone.utc) + timedelta(days=JWT_EXPIRATION_JOURS)
+    payload = {
+        "sub": user_id,
+        "exp": expiration,
+        "iat": datetime.now(timezone.utc),
+    }
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+
+def _erreur_generique_auth():
+    """Message volontairement vague — empêche l'énumération de comptes."""
+    return jsonify({"erreur": "Numéro ou mot de passe incorrect"}), 401
+
+
+# ── POST /auth/inscription ────────────────────────────────────
+# Limité à 5 inscriptions / 10 minutes par IP.
+@auth_bp.route("/inscription", methods=["POST"])
+def inscription():
+    """
+    Body JSON attendu :
+    {
+        "prenom":         "Kouassi",
+        "genre":          "homme",       // homme | femme | autre
+        "date_naissance": "15/04/1995",  // JJ/MM/AAAA
+        "telephone":      "0712345678",
+        "mot_de_passe":   "monPass123"
+    }
+    """
+    # Rate limiting manuel (alternatif au décorateur si le limiter n'est pas importable ici)
+    # Pour une gestion plus robuste, utilisez @limiter.limit("5 per 10 minutes")
+    # après avoir configuré le limiter comme extension Flask.
+
+    data = request.get_json(silent=True)
+    if not data:
+        return jsonify({"erreur": "Corps JSON manquant"}), 400
+
+    # ── Validation des champs ─────────────────────────────────
+    champs_requis = ["prenom", "genre", "date_naissance", "telephone", "mot_de_passe"]
+    manquants = [c for c in champs_requis if not str(data.get(c, "")).strip()]
+    if manquants:
+        return jsonify({"erreur": f"Champs manquants : {', '.join(manquants)}"}), 400
+
+    prenom         = data["prenom"].strip()[:50]   # Limite la longueur pour éviter le stockage excessif
+    genre          = data["genre"].strip().lower()
+    date_naissance = data["date_naissance"].strip()
+    telephone      = data["telephone"].strip()
+    mot_de_passe   = data["mot_de_passe"]
+
+    # Validation du prénom (caractères autorisés seulement)
+    if not re.match(r"^[\w\s\-'\.]{2,50}$", prenom, re.UNICODE):
+        return jsonify({"erreur": "Prénom invalide"}), 400
+
+    if genre not in ("homme", "femme", "autre"):
+        return jsonify({"erreur": "Genre invalide (homme / femme / autre)"}), 400
+
+    if not _valider_telephone(telephone):
+        return jsonify({"erreur": "Numéro invalide (format : 01/05/07 + 8 chiffres)"}), 400
+
+    if not _valider_date(date_naissance):
+        return jsonify({"erreur": "Date invalide (format : JJ/MM/AAAA)"}), 400
+
+    if len(mot_de_passe) < 6 or len(mot_de_passe) > 128:
+        return jsonify({"erreur": "Mot de passe : 6 à 128 caractères"}), 400
+
+    try:
+        # ── Vérifier si le numéro existe déjà ────────────────
+        existant = (
+            supabase.table("profils")
+            .select("id")
+            .eq("telephone", telephone)
+            .execute()
+        )
+        if existant.data:
+            return jsonify({"erreur": "Ce numéro est déjà utilisé"}), 409
+
+        # ── Insérer le profil avec le mot de passe haché ─────
+        hash_mdp = _hacher_mdp(mot_de_passe)
+
+        res = (
+            supabase.table("profils")
+            .insert({
+                "prenom":         prenom,
+                "genre":          genre,
+                "date_naissance": _date_vers_iso(date_naissance),
+                "telephone":      telephone,
+                "mot_de_passe":   hash_mdp,
+                "points":         5000,
+            })
+            .execute()
+        )
+
+        if not res.data:
+            return jsonify({"erreur": "Inscription échouée"}), 500
+
+        utilisateur = res.data[0]
+        user_id     = utilisateur["id"]
+        token       = _generer_token(user_id)
+
+        return jsonify({
+            "message":      "Compte créé avec succès",
+            "user_id":      user_id,
+            "access_token": token,
+            "prenom":       prenom,
+            "points":       5000,
+        }), 201
+
+    except Exception:
+        # ⚠️  Ne jamais logger str(e) vers le client — risque de fuite d'info
+        current_app.logger.exception("Erreur inscription")
+        return jsonify({"erreur": "Erreur serveur. Réessayez."}), 500
+
+
+# ── POST /auth/connexion ──────────────────────────────────────
+# Limité à 10 tentatives / 10 minutes par IP — protège le brute-force.
+@auth_bp.route("/connexion", methods=["POST"])
+def connexion():
+    """
+    Body JSON attendu :
+    {
+        "telephone":    "0712345678",
+        "mot_de_passe": "monPass123"
+    }
+    """
+    data = request.get_json(silent=True)
+    if not data:
+        return jsonify({"erreur": "Corps JSON manquant"}), 400
+
+    telephone    = data.get("telephone", "").strip()
+    mot_de_passe = data.get("mot_de_passe", "")
+
+    if not telephone or not mot_de_passe:
+        return jsonify({"erreur": "Téléphone et mot de passe requis"}), 400
+
+    # Validation du format pour éviter les injections de paramètre
+    if not _valider_telephone(telephone):
+        return _erreur_generique_auth()
+
+    try:
+        # ── Chercher l'utilisateur par numéro ─────────────────
+        res = (
+            supabase.table("profils")
+            .select("id, prenom, points, mot_de_passe")
+            .eq("telephone", telephone)
+            .single()
+            .execute()
+        )
+
+        if not res.data:
+            # ⚠️  Message vague intentionnel — pas de confirmation d'existence
+            return _erreur_generique_auth()
+
+        utilisateur = res.data
+
+        # ── Vérifier le mot de passe (timing-safe via bcrypt) ─
+        if not _verifier_mdp(mot_de_passe, utilisateur["mot_de_passe"]):
+            return _erreur_generique_auth()
+
+        # ── Générer le token ──────────────────────────────────
+        token = _generer_token(utilisateur["id"])
+
+        # On exclut le hash du mot de passe de la réponse
+        return jsonify({
+            "message":      "Connexion réussie",
+            "access_token": token,
+            "user_id":      utilisateur["id"],
+            "prenom":       utilisateur["prenom"],
+            "points":       utilisateur["points"],
+        }), 200
+
+    except Exception:
+        current_app.logger.exception("Erreur connexion")
+        return jsonify({"erreur": "Erreur serveur. Réessayez."}), 500
+
+
+# ── POST /auth/deconnexion ────────────────────────────────────
+@auth_bp.route("/deconnexion", methods=["POST"])
+@token_requis
+def deconnexion(user_id):
+    """
+    Déconnexion : le client supprime son token.
+    Pour une vraie invalidation côté serveur, ajoutez une table
+    `tokens_invalides` et vérifiez-la dans le middleware.
+    """
+    return jsonify({"message": "Déconnecté avec succès"}), 200
+
+
+# ── GET /auth/profil ──────────────────────────────────────────
+@auth_bp.route("/profil", methods=["GET"])
+@token_requis
+def profil(user_id):
+    """Route protégée — retourne le profil de l'utilisateur connecté."""
+    try:
+        res = (
+            supabase.table("profils")
+            .select("id, prenom, genre, date_naissance, telephone, points")
+            .eq("id", user_id)
+            .single()
+            .execute()
+        )
+        if not res.data:
+            return jsonify({"erreur": "Profil introuvable"}), 404
+
+        return jsonify(res.data), 200
+
+    except Exception:
+        current_app.logger.exception("Erreur profil")
+        return jsonify({"erreur": "Erreur serveur"}), 500

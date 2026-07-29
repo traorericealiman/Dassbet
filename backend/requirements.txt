@@ -1,0 +1,7 @@
+flask>=3.1.0
+flask-cors>=5.0.0
+flask-limiter>=3.9.0    # Rate limiting (brute-force protection)
+python-dotenv>=1.0.0
+supabase>=2.15.0
+PyJWT>=2.10.0
+bcrypt>=4.3.0
