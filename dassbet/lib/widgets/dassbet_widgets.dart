@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 // ── Color palette ────────────────────────────────────────────────────────────
@@ -110,6 +111,25 @@ class DassbetAppBar extends StatelessWidget implements PreferredSizeWidget {
 
           const Spacer(),
 
+          // Bouton retour — toujours visible s'il est demandé, y compris
+          // pendant l'inscription, pour pouvoir corriger une erreur.
+          if (showBack) ...[
+            GestureDetector(
+              onTap: () => Navigator.maybePop(context),
+              child: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.22),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.arrow_back_ios_new_rounded,
+                    color: Colors.white, size: 16),
+              ),
+            ),
+            if (showLoginShortcut) const SizedBox(width: 8),
+          ],
+
           // "Se connecter" shortcut during registration steps
           if (showLoginShortcut)
             GestureDetector(
@@ -131,20 +151,6 @@ class DassbetAppBar extends StatelessWidget implements PreferredSizeWidget {
                       fontWeight: FontWeight.w600,
                       fontSize: 12,
                     )),
-              ),
-            )
-          else if (showBack)
-            GestureDetector(
-              onTap: () => Navigator.maybePop(context),
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.22),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.arrow_back_ios_new_rounded,
-                    color: Colors.white, size: 16),
               ),
             ),
         ],
@@ -199,6 +205,7 @@ class DassbetInput extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final Widget? suffixIcon;
   final String? label;
+  final List<TextInputFormatter>? inputFormatters;
 
   const DassbetInput({
     super.key,
@@ -210,6 +217,7 @@ class DassbetInput extends StatelessWidget {
     this.onChanged,
     this.suffixIcon,
     this.label,
+    this.inputFormatters,
   });
 
   @override
@@ -238,6 +246,7 @@ class DassbetInput extends StatelessWidget {
             obscureText: obscure,
             keyboardType: keyboardType,
             onChanged: onChanged,
+            inputFormatters: inputFormatters,
             style: DS.input(),
             decoration: InputDecoration(
               hintText: hint,
@@ -429,6 +438,47 @@ class BonusBanner extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                   fontSize: 13,
                 )),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── En-tête simple avec retour (écrans secondaires : paramètres, etc.) ───────
+
+class DassbetHeader extends StatelessWidget {
+  final String title;
+
+  const DassbetHeader({super.key, required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      child: Row(
+        children: [
+          GestureDetector(
+            onTap: () => Navigator.maybePop(context),
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.22),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.arrow_back_ios_new_rounded,
+                  color: Colors.white, size: 16),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Text(title,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.poppins(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 19)),
           ),
         ],
       ),

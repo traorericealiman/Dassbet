@@ -213,6 +213,17 @@ def connexion():
         # ── Générer le token ──────────────────────────────────
         token = _generer_token(utilisateur["id"])
 
+        # ── Marquer l'utilisateur en ligne ────────────────────
+        (
+            supabase.table("profils")
+            .update({
+                "en_ligne":           True,
+                "derniere_connexion": datetime.now(timezone.utc).isoformat(),
+            })
+            .eq("id", utilisateur["id"])
+            .execute()
+        )
+
         # On exclut le hash du mot de passe de la réponse
         return jsonify({
             "message":      "Connexion réussie",
@@ -236,6 +247,20 @@ def deconnexion(user_id):
     Pour une vraie invalidation côté serveur, ajoutez une table
     `tokens_invalides` et vérifiez-la dans le middleware.
     """
+    try:
+        (
+            supabase.table("profils")
+            .update({
+                "en_ligne":           False,
+                "derniere_connexion": datetime.now(timezone.utc).isoformat(),
+            })
+            .eq("id", user_id)
+            .execute()
+        )
+    except Exception:
+        # On ne bloque pas la déconnexion côté client si la mise à jour échoue
+        current_app.logger.exception("Erreur mise à jour statut hors-ligne")
+
     return jsonify({"message": "Déconnecté avec succès"}), 200
 
 
@@ -247,7 +272,7 @@ def profil(user_id):
     try:
         res = (
             supabase.table("profils")
-            .select("id, prenom, genre, date_naissance, telephone, points")
+            .select("id, prenom, genre, date_naissance, telephone, points, en_ligne, derniere_connexion")
             .eq("id", user_id)
             .single()
             .execute()
@@ -259,4 +284,107 @@ def profil(user_id):
 
     except Exception:
         current_app.logger.exception("Erreur profil")
+        return jsonify({"erreur": "Erreur serveur"}), 500
+
+
+# ── PATCH /auth/profil ────────────────────────────────────────
+# Modifie les informations modifiables du compte (prénom pour l'instant).
+@auth_bp.route("/profil", methods=["PATCH"])
+@token_requis
+def modifier_profil(user_id):
+    """
+    Body JSON attendu (au moins un champ) :
+    {
+        "prenom": "Nouveau nom"
+    }
+    """
+    data = request.get_json(silent=True)
+    if not data:
+        return jsonify({"erreur": "Corps JSON manquant"}), 400
+
+    maj = {}
+
+    if "prenom" in data:
+        prenom = str(data.get("prenom", "")).strip()[:50]
+        if not re.match(r"^[\w\s\-'\.]{2,50}$", prenom, re.UNICODE):
+            return jsonify({"erreur": "Nom d'utilisateur invalide (2 à 50 caractères)"}), 400
+        maj["prenom"] = prenom
+
+    if not maj:
+        return jsonify({"erreur": "Aucune modification fournie"}), 400
+
+    try:
+        res = (
+            supabase.table("profils")
+            .update(maj)
+            .eq("id", user_id)
+            .execute()
+        )
+        if not res.data:
+            return jsonify({"erreur": "Mise à jour échouée"}), 500
+
+        return jsonify({
+            "message": "Profil mis à jour",
+            "prenom": res.data[0].get("prenom"),
+        }), 200
+
+    except Exception:
+        current_app.logger.exception("Erreur modification profil")
+        return jsonify({"erreur": "Erreur serveur"}), 500
+
+
+# ── POST /auth/mot-de-passe ───────────────────────────────────
+# Change le mot de passe — exige l'ancien mot de passe pour confirmer.
+@auth_bp.route("/mot-de-passe", methods=["POST"])
+@token_requis
+def changer_mot_de_passe(user_id):
+    """
+    Body JSON attendu :
+    {
+        "ancien_mot_de_passe":   "...",
+        "nouveau_mot_de_passe":  "..."
+    }
+    """
+    data = request.get_json(silent=True)
+    if not data:
+        return jsonify({"erreur": "Corps JSON manquant"}), 400
+
+    ancien  = data.get("ancien_mot_de_passe", "")
+    nouveau = data.get("nouveau_mot_de_passe", "")
+
+    if not ancien or not nouveau:
+        return jsonify({"erreur": "Ancien et nouveau mot de passe requis"}), 400
+
+    if len(nouveau) < 6 or len(nouveau) > 128:
+        return jsonify({"erreur": "Nouveau mot de passe : 6 à 128 caractères"}), 400
+
+    if nouveau == ancien:
+        return jsonify({"erreur": "Le nouveau mot de passe doit être différent de l'ancien"}), 400
+
+    try:
+        res = (
+            supabase.table("profils")
+            .select("mot_de_passe")
+            .eq("id", user_id)
+            .single()
+            .execute()
+        )
+        if not res.data:
+            return jsonify({"erreur": "Profil introuvable"}), 404
+
+        if not _verifier_mdp(ancien, res.data["mot_de_passe"]):
+            return jsonify({"erreur": "Ancien mot de passe incorrect"}), 400
+
+        nouveau_hash = _hacher_mdp(nouveau)
+        (
+            supabase.table("profils")
+            .update({"mot_de_passe": nouveau_hash})
+            .eq("id", user_id)
+            .execute()
+        )
+
+        return jsonify({"message": "Mot de passe modifié avec succès"}), 200
+
+    except Exception:
+        current_app.logger.exception("Erreur changement mot de passe")
         return jsonify({"erreur": "Erreur serveur"}), 500

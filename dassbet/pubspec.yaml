@@ -21,6 +21,12 @@ dependencies:
   # Ne jamais utiliser SharedPreferences pour un token !
   flutter_secure_storage: ^9.2.4
 
+  # ── Préférences locales (non sensibles : son, etc.) ──────────
+  shared_preferences: ^2.3.2
+
+  # ── Sons des jeux ──────────────────────────────────────────
+  audioplayers: ^6.1.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -28,3 +34,21 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  assets:
+    - assets/images/cartes.jpg
+    - assets/images/dames.png
+    - assets/images/gode.png
+    - assets/images/ludo.png
+    - assets/sounds/selection.wav
+    - assets/sounds/coup.wav
+    - assets/sounds/prise.wav
+    - assets/sounds/prise_multiple.wav
+    - assets/sounds/prise_subie.wav
+    - assets/sounds/dame.wav
+    - assets/sounds/tour.wav
+    - assets/sounds/victoire.wav
+    - assets/sounds/defaite.wav
+    - assets/sounds/nulle.wav
+    - assets/sounds/erreur.wav
+    - assets/sounds/notification.wav

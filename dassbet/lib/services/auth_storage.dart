@@ -33,14 +33,16 @@ class AuthStorage {
     required String prenom,
     required int points,
   }) async {
-    // Écriture atomique — si une clé échoue, on vide tout
     try {
-      await Future.wait([
-        _storage.write(key: _kToken,  value: token),
-        _storage.write(key: _kUserId, value: userId),
-        _storage.write(key: _kPrenom, value: prenom),
-        _storage.write(key: _kPoints, value: points.toString()),
-      ]);
+      // ⚠️ Écriture SÉQUENTIELLE (pas de Future.wait) : sur Flutter Web,
+      // flutter_secure_storage chiffre chaque valeur via une clé AES
+      // partagée (Web Crypto). Des écritures concurrentes se marchent
+      // dessus et corrompent cette clé → "OperationError" au déchiffrement
+      // ensuite, même après une reconnexion réussie.
+      await _storage.write(key: _kToken, value: token);
+      await _storage.write(key: _kUserId, value: userId);
+      await _storage.write(key: _kPrenom, value: prenom);
+      await _storage.write(key: _kPoints, value: points.toString());
     } catch (_) {
       // En cas d'erreur partielle, on préfère une session propre
       await supprimerSession();
@@ -50,14 +52,26 @@ class AuthStorage {
 
   // ── Lecture ───────────────────────────────────────────────────
 
-  static Future<String?> lireToken() => _storage.read(key: _kToken);
+  /// Lecture défensive : si le déchiffrement échoue (stockage corrompu,
+  /// ex. "OperationError" sur le web), on vide la session au lieu de
+  /// faire planter l'appli à chaque lecture.
+  static Future<String?> _lireSecurise(String key) async {
+    try {
+      return await _storage.read(key: key);
+    } catch (_) {
+      await supprimerSession();
+      return null;
+    }
+  }
 
-  static Future<String?> lireUserId() => _storage.read(key: _kUserId);
+  static Future<String?> lireToken() => _lireSecurise(_kToken);
 
-  static Future<String?> lirePrenom() => _storage.read(key: _kPrenom);
+  static Future<String?> lireUserId() => _lireSecurise(_kUserId);
+
+  static Future<String?> lirePrenom() => _lireSecurise(_kPrenom);
 
   static Future<int> lirePoints() async {
-    final v = await _storage.read(key: _kPoints);
+    final v = await _lireSecurise(_kPoints);
     return int.tryParse(v ?? '') ?? 0;
   }
 
@@ -71,11 +85,13 @@ class AuthStorage {
 
   /// Supprime toutes les données de session (déconnexion).
   static Future<void> supprimerSession() async {
-    await Future.wait([
-      _storage.delete(key: _kToken),
-      _storage.delete(key: _kUserId),
-      _storage.delete(key: _kPrenom),
-      _storage.delete(key: _kPoints),
-    ]);
+    try {
+      await _storage.delete(key: _kToken);
+      await _storage.delete(key: _kUserId);
+      await _storage.delete(key: _kPrenom);
+      await _storage.delete(key: _kPoints);
+    } catch (_) {
+      // Suppression best-effort : on ne bloque jamais la déconnexion
+    }
   }
 }

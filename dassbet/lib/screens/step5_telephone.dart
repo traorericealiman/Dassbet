@@ -41,11 +41,6 @@ class _Step5TelephoneScreenState extends State<Step5TelephoneScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 28),
           child: Column(children: [
             Text('VOTRE NUMÉRO ?', style: DS.display(size: 28)),
-            const SizedBox(height: 6),
-            Text('Format : 01/05/07 + 8 chiffres',
-                style: DS.body(size: 13,
-                    color: Colors.white.withOpacity(0.80),
-                    weight: FontWeight.w400)),
             const SizedBox(height: 30),
 
             DassbetInput(

@@ -5,6 +5,7 @@ import '../widgets/fond.dart';
 import '../widgets/navbar.dart';
 import '../widgets/app_header.dart';
 import '../models/game_item.dart';
+import 'dames/dames_choix_adversaire_screen.dart';
 
 class GamesScreen extends StatefulWidget {
   const GamesScreen({super.key});
@@ -102,7 +103,23 @@ class _GameCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(24),
       child: InkWell(
         borderRadius: BorderRadius.circular(24),
-        onTap: () {},
+        onTap: () {
+          if (game.title == 'DAMES') {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const DamesChoixAdversaireScreen(),
+              ),
+            );
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('${game.title} : disponible bientôt'),
+                duration: const Duration(seconds: 1),
+                backgroundColor: const Color(0xFFFF6500),
+              ),
+            );
+          }
+        },
         child: Container(
           padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
           decoration: BoxDecoration(

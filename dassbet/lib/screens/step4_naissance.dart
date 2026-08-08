@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/fond.dart';
 import '../widgets/dassbet_widgets.dart';
+import '../utils/date_formatter.dart';
 import 'step5_telephone.dart';
 
 class Step4NaissanceScreen extends StatefulWidget {
@@ -37,17 +38,13 @@ class _Step4NaissanceScreenState extends State<Step4NaissanceScreen> {
             Text('DATE DE\nNAISSANCE ?',
                 textAlign: TextAlign.center,
                 style: DS.display(size: 28)),
-            const SizedBox(height: 6),
-            Text('Format : JJ/MM/AAAA',
-                style: DS.body(size: 13,
-                    color: Colors.white.withOpacity(0.80),
-                    weight: FontWeight.w400)),
             const SizedBox(height: 30),
 
             DassbetInput(
               hint: 'JJ/MM/AAAA',
               controller: _ctrl,
               keyboardType: TextInputType.number,
+              inputFormatters: [DateNaissanceFormatter()],
               prefixIcon: const Icon(Icons.calendar_month_rounded,
                   color: DassbetColors.orangeDark, size: 20),
               onChanged: (_) => setState(() {}),

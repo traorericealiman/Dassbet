@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'dassbet_widgets.dart';
+import '../screens/mon_compte_screen.dart';
+import '../screens/aide_support_screen.dart';
+import '../screens/conditions_screen.dart';
+import '../screens/notifications_screen.dart';
 
 /// Menu latéral (drawer) regroupant le profil et les réglages :
 /// mon compte, notifications, confidentialité, paiements, aide, conditions.
@@ -138,37 +142,41 @@ class AppDrawer extends StatelessWidget {
                         icon: Icons.person_outline_rounded,
                         title: 'Mon compte',
                         subtitle: 'Gérer vos informations',
-                        onTap: () => Navigator.pop(context),
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(context, MaterialPageRoute(
+                              builder: (_) => const MonCompteScreen()));
+                        },
                       ),
                       _DrawerTile(
                         icon: Icons.notifications_none_rounded,
                         title: 'Notifications',
-                        subtitle: 'Paramètres de notification',
-                        onTap: () => Navigator.pop(context),
-                      ),
-                      _DrawerTile(
-                        icon: Icons.lock_outline_rounded,
-                        title: 'Confidentialité',
-                        subtitle: 'Sécurité et vie privée',
-                        onTap: () => Navigator.pop(context),
-                      ),
-                      _DrawerTile(
-                        icon: Icons.credit_card_rounded,
-                        title: 'Paiements',
-                        subtitle: 'Modes de paiement',
-                        onTap: () => Navigator.pop(context),
+                        subtitle: 'Vos notifications',
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(context, MaterialPageRoute(
+                              builder: (_) => const NotificationsScreen()));
+                        },
                       ),
                       _DrawerTile(
                         icon: Icons.help_outline_rounded,
                         title: 'Aide',
                         subtitle: 'Support et FAQ',
-                        onTap: () => Navigator.pop(context),
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(context, MaterialPageRoute(
+                              builder: (_) => const AideSupportScreen()));
+                        },
                       ),
                       _DrawerTile(
                         icon: Icons.description_outlined,
                         title: 'Conditions',
                         subtitle: "Conditions d'utilisation",
-                        onTap: () => Navigator.pop(context),
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(context, MaterialPageRoute(
+                              builder: (_) => const ConditionsScreen()));
+                        },
                       ),
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 14),

@@ -98,6 +98,58 @@ class ApiService {
     }
   }
 
+  static Future<ApiResult<Map<String, dynamic>>> _patch(
+    String endpoint,
+    Map<String, dynamic> body, {
+    bool authentifie = true,
+  }) async {
+    try {
+      final headers =
+          authentifie ? await _authHeaders() : _baseHeaders;
+      final uri = Uri.parse('$_baseUrl$endpoint');
+
+      final response = await http
+          .patch(uri, headers: headers, body: jsonEncode(body))
+          .timeout(_timeout);
+
+      return _traiterReponse(response);
+    } on _AuthException catch (e) {
+      return ApiResult.failure(e.message);
+    } on SocketException {
+      return const ApiResult.failure(
+          'Pas de connexion internet. Vérifiez votre réseau.');
+    } catch (e) {
+      debugPrint('[ApiService] Erreur: $e');
+      return const ApiResult.failure(
+          'Une erreur inattendue est survenue. Réessayez.');
+    }
+  }
+
+  static Future<ApiResult<Map<String, dynamic>>> _delete(
+    String endpoint, {
+    bool authentifie = true,
+  }) async {
+    try {
+      final headers =
+          authentifie ? await _authHeaders() : _baseHeaders;
+      final uri = Uri.parse('$_baseUrl$endpoint');
+
+      final response =
+          await http.delete(uri, headers: headers).timeout(_timeout);
+
+      return _traiterReponse(response);
+    } on _AuthException catch (e) {
+      return ApiResult.failure(e.message);
+    } on SocketException {
+      return const ApiResult.failure(
+          'Pas de connexion internet. Vérifiez votre réseau.');
+    } catch (e) {
+      debugPrint('[ApiService] Erreur: $e');
+      return const ApiResult.failure(
+          'Une erreur inattendue est survenue. Réessayez.');
+    }
+  }
+
   /// Parse la réponse HTTP et normalise les erreurs.
   static ApiResult<Map<String, dynamic>> _traiterReponse(
       http.Response response) {
@@ -200,6 +252,167 @@ class ApiService {
   /// Récupère le profil de l'utilisateur connecté.
   static Future<ApiResult<Map<String, dynamic>>> profil() async {
     return _get('/auth/profil');
+  }
+
+  /// Récupère la liste des amis (relations acceptées) de l'utilisateur connecté.
+  static Future<ApiResult<Map<String, dynamic>>> amis() async {
+    return _get('/amis');
+  }
+
+  /// Invite un ami à jouer (crée une notification "demande_match" côté ami).
+  static Future<ApiResult<Map<String, dynamic>>> inviterAmiJeu(
+    String amitieId, {
+    String? jeu,
+  }) async {
+    return _post(
+      '/amis/$amitieId/inviter-jeu',
+      {if (jeu != null && jeu.isNotEmpty) 'jeu': jeu},
+      authentifie: true,
+    );
+  }
+
+  // ── Mon compte ───────────────────────────────────────────────
+
+  /// Modifie le nom d'utilisateur (prénom affiché).
+  static Future<ApiResult<Map<String, dynamic>>> modifierPrenom(
+      String prenom) async {
+    final result =
+        await _patch('/auth/profil', {'prenom': prenom.trim()});
+
+    if (result.ok) {
+      // Met à jour la session locale pour que le nouveau nom
+      // s'affiche immédiatement partout dans l'app.
+      final token = await AuthStorage.lireToken();
+      final userId = await AuthStorage.lireUserId();
+      final points = await AuthStorage.lirePoints();
+      if (token != null && userId != null) {
+        await AuthStorage.sauvegarderSession(
+          token: token,
+          userId: userId,
+          prenom: prenom.trim(),
+          points: points,
+        );
+      }
+    }
+    return result;
+  }
+
+  /// Change le mot de passe (exige l'ancien pour confirmation).
+  static Future<ApiResult<Map<String, dynamic>>> changerMotDePasse({
+    required String ancienMotDePasse,
+    required String nouveauMotDePasse,
+  }) async {
+    if (nouveauMotDePasse.length < 6) {
+      return const ApiResult.failure(
+          'Le nouveau mot de passe doit contenir au moins 6 caractères.');
+    }
+    return _post('/auth/mot-de-passe', {
+      'ancien_mot_de_passe': ancienMotDePasse,
+      'nouveau_mot_de_passe': nouveauMotDePasse,
+    }, authentifie: true);
+  }
+
+  // ── Notifications ───────────────────────────────────────────
+
+  /// Récupère les notifications de l'utilisateur connecté (+ compteur non lues).
+  static Future<ApiResult<Map<String, dynamic>>> notifications() async {
+    return _get('/notifications');
+  }
+
+  /// Récupère uniquement le nombre de notifications non lues (léger, pour badge).
+  static Future<ApiResult<Map<String, dynamic>>> compteurNotifications() async {
+    return _get('/notifications/compteur');
+  }
+
+  /// Marque une notification comme lue.
+  static Future<ApiResult<Map<String, dynamic>>> marquerNotificationLue(
+      String id) async {
+    return _post('/notifications/$id/lue', {}, authentifie: true);
+  }
+
+  /// Marque toutes les notifications comme lues.
+  static Future<ApiResult<Map<String, dynamic>>> marquerToutesLues() async {
+    return _post('/notifications/tout-lire', {}, authentifie: true);
+  }
+
+  /// Supprime une notification.
+  static Future<ApiResult<Map<String, dynamic>>> supprimerNotification(
+      String id) async {
+    return _delete('/notifications/$id');
+  }
+
+  // ── Jeu de dames ─────────────────────────────────────────────
+
+  /// Crée une partie de dames contre le robot.
+  static Future<ApiResult<Map<String, dynamic>>> damesCreerPartieRobot({
+    required int mise,
+    required String niveau,
+  }) {
+    return _post('/dames/robot', {'mise': mise, 'niveau': niveau},
+        authentifie: true);
+  }
+
+  /// Invite un ami à jouer aux dames pour une mise donnée.
+  static Future<ApiResult<Map<String, dynamic>>> damesInviterAmi({
+    required String amitieId,
+    required int mise,
+  }) {
+    return _post('/dames/amis/$amitieId/inviter', {'mise': mise},
+        authentifie: true);
+  }
+
+  /// Accepte une invitation aux dames reçue d'un ami.
+  static Future<ApiResult<Map<String, dynamic>>> damesAccepterInvitation(
+      String partieId) {
+    return _post('/dames/parties/$partieId/accepter', {}, authentifie: true);
+  }
+
+  /// Refuse une invitation aux dames reçue d'un ami.
+  static Future<ApiResult<Map<String, dynamic>>> damesRefuserInvitation(
+      String partieId) {
+    return _post('/dames/parties/$partieId/refuser', {}, authentifie: true);
+  }
+
+  /// Récupère l'état actuel d'une partie (plateau, tour, coups légaux…).
+  static Future<ApiResult<Map<String, dynamic>>> damesEtatPartie(
+      String partieId) {
+    return _get('/dames/parties/$partieId');
+  }
+
+  /// Joue un coup (chemin complet, y compris les prises en chaîne).
+  static Future<ApiResult<Map<String, dynamic>>> damesJouerCoup({
+    required String partieId,
+    required List<int> chemin,
+  }) {
+    return _post(
+      '/dames/parties/$partieId/coup',
+      {'chemin': chemin},
+      authentifie: true,
+    );
+  }
+
+  /// Abandonne une partie en cours.
+  static Future<ApiResult<Map<String, dynamic>>> damesAbandonner(
+      String partieId) {
+    return _post('/dames/parties/$partieId/abandonner', {},
+        authentifie: true);
+  }
+
+  /// Rejoint la file d'attente pour un adversaire aléatoire.
+  static Future<ApiResult<Map<String, dynamic>>> damesRejoindreMatchmaking(
+      int mise) {
+    return _post('/dames/matchmaking/rejoindre', {'mise': mise},
+        authentifie: true);
+  }
+
+  /// Quitte la file d'attente (et récupère sa mise).
+  static Future<ApiResult<Map<String, dynamic>>> damesQuitterMatchmaking() {
+    return _post('/dames/matchmaking/quitter', {}, authentifie: true);
+  }
+
+  /// Vérifie si un adversaire aléatoire a été trouvé.
+  static Future<ApiResult<Map<String, dynamic>>> damesStatutMatchmaking() {
+    return _get('/dames/matchmaking/statut');
   }
 
   /// Déconnecte et vide la session locale.

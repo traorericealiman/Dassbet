@@ -5,6 +5,9 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from dotenv import load_dotenv
 from routes.auth_routes import auth_bp
+from routes.amis_routes import amis_bp
+from routes.notifications_routes import notifications_bp
+from routes.dames_routes import dames_bp
 
 load_dotenv()
 
@@ -36,6 +39,9 @@ limiter = Limiter(
 
 # ── Blueprints ────────────────────────────────────────────────
 app.register_blueprint(auth_bp)
+app.register_blueprint(amis_bp)
+app.register_blueprint(notifications_bp)
+app.register_blueprint(dames_bp)
 
 # ── Headers de sécurité ───────────────────────────────────────
 @app.after_request

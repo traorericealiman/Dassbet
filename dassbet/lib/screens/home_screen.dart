@@ -4,6 +4,7 @@ import '../services/auth_storage.dart';
 import '../widgets/fond.dart';
 import '../widgets/navbar.dart';
 import '../widgets/app_header.dart';
+import 'amis_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -206,6 +207,8 @@ class _ModeTriangle extends StatelessWidget {
               icon: Icons.people_alt_rounded,
               colors: const [Color(0xFF3FA9E8), Color(0xFF1E6FD9)],
               size: 92,
+              onTap: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => const AmisScreen())),
             ),
           ),
           // EN LIGNE – bas centre
@@ -237,6 +240,7 @@ class _ModeNode extends StatelessWidget {
   final List<Color> colors;
   final double size;
   final IconData? badge;
+  final VoidCallback? onTap;
 
   const _ModeNode({
     required this.label,
@@ -245,6 +249,7 @@ class _ModeNode extends StatelessWidget {
     required this.colors,
     required this.size,
     this.badge,
+    this.onTap,
   });
 
   @override
@@ -253,7 +258,7 @@ class _ModeNode extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(size),
-        onTap: () {},
+        onTap: onTap ?? () {},
         child: SizedBox(
           width: size + 30,
           child: Column(
