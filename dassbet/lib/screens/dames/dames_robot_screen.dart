@@ -146,6 +146,7 @@ class _DamesRobotScreenState extends State<DamesRobotScreen> {
                     SelecteurMise(
                       controller: _controllerMise,
                       pointsDisponibles: _points,
+                      onRecharge: _chargerPoints,
                     ),
                     if (_erreur != null) ...[
                       const SizedBox(height: 14),

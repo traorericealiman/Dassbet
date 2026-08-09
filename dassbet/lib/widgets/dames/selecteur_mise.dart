@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../screens/recharge/recharge_screen.dart';
 import '../dassbet_widgets.dart';
 
 const List<int> kMisesRapides = [100, 250, 500, 1000, 2500];
@@ -8,11 +9,13 @@ const List<int> kMisesRapides = [100, 250, 500, 1000, 2500];
 class SelecteurMise extends StatelessWidget {
   final TextEditingController controller;
   final int pointsDisponibles;
+  final VoidCallback? onRecharge;
 
   const SelecteurMise({
     super.key,
     required this.controller,
     required this.pointsDisponibles,
+    this.onRecharge,
   });
 
   @override
@@ -24,12 +27,47 @@ class SelecteurMise extends StatelessWidget {
           children: [
             Text('VOTRE MISE', style: DS.label(size: 12)),
             const Spacer(),
-            Text(
-              'Solde : ${_format(pointsDisponibles)} F',
-              style: GoogleFonts.poppins(
-                color: Colors.white.withOpacity(0.85),
-                fontWeight: FontWeight.w600,
-                fontSize: 12,
+            GestureDetector(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const RechargeScreen()),
+                ).then((_) {
+                  if (onRecharge != null) onRecharge!();
+                });
+              },
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.18),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: Colors.white.withOpacity(0.35)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Solde : ${_format(pointsDisponibles)} F',
+                      style: GoogleFonts.poppins(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      width: 20,
+                      height: 20,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF36C45F),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.add_rounded,
+                          color: Colors.white, size: 14),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],

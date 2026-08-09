@@ -5,6 +5,7 @@ import '../widgets/fond.dart';
 import '../widgets/navbar.dart';
 import '../widgets/app_header.dart';
 import 'amis_screen.dart';
+import 'recharge/recharge_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -44,6 +45,12 @@ class _HomeScreenState extends State<HomeScreen> {
           AppHeader(
             prenom: _prenom,
             points: _points,
+            onAddTap: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const RechargeScreen()),
+              );
+              _chargerUtilisateur();
+            },
           ),
           Expanded(
             child: SingleChildScrollView(

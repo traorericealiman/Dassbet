@@ -20,12 +20,10 @@ dependencies:
   # Stocke le JWT dans Android Keystore / iOS Keychain.
   # Ne jamais utiliser SharedPreferences pour un token !
   flutter_secure_storage: ^9.2.4
+  audioplayers: ^6.1.0 
 
   # ── Préférences locales (non sensibles : son, etc.) ──────────
   shared_preferences: ^2.3.2
-
-  # ── Sons des jeux ──────────────────────────────────────────
-  audioplayers: ^6.1.0
 
 dev_dependencies:
   flutter_test:
@@ -40,6 +38,10 @@ flutter:
     - assets/images/dames.png
     - assets/images/gode.png
     - assets/images/ludo.png
+    - assets/images/wave.jpg
+    - assets/images/orange.png
+    - assets/images/moov.jpg
+    - assets/images/MTN.png
     - assets/sounds/selection.wav
     - assets/sounds/coup.wav
     - assets/sounds/prise.wav
@@ -52,3 +54,9 @@ flutter:
     - assets/sounds/nulle.wav
     - assets/sounds/erreur.wav
     - assets/sounds/notification.wav
+    - assets/sounds/gode/des_roulement.wav
+    - assets/sounds/gode/des_pose.wav
+    - assets/sounds/gode/victoire.wav
+    - assets/sounds/gode/defaite.wav
+    - assets/sounds/gode/egalite.wav
+    

@@ -17,7 +17,8 @@ TYPES_VALIDES = (
 # ── Helper interne — utilisé par les autres routes (amis, jeux, etc.) ──
 def creer_notification(profil_id: str, type_: str, titre: str, message: str,
                         amitie_id: str | None = None,
-                        partie_dames_id: str | None = None) -> None:
+                        partie_dames_id: str | None = None,
+                        partie_gode_id: str | None = None) -> None:
     """
     Insère une notification pour un profil donné.
     Ne lève jamais d'exception : une notif ratée ne doit jamais faire
@@ -38,6 +39,8 @@ def creer_notification(profil_id: str, type_: str, titre: str, message: str,
             payload["amitie_id"] = amitie_id
         if partie_dames_id:
             payload["partie_dames_id"] = partie_dames_id
+        if partie_gode_id:
+            payload["partie_gode_id"] = partie_gode_id
 
         supabase.table("notifications").insert(payload).execute()
     except Exception:
@@ -53,7 +56,7 @@ def liste_notifications(user_id):
     try:
         res = (
             supabase.table("notifications")
-            .select("id, type, titre, message, amitie_id, lue, created_at")
+            .select("id, type, titre, message, amitie_id, partie_dames_id, partie_gode_id, lue, created_at")
             .eq("profil_id", user_id)
             .order("created_at", desc=True)
             .limit(50)

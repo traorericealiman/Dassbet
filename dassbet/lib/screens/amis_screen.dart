@@ -7,6 +7,8 @@ import '../widgets/fond.dart';
 import '../widgets/navbar.dart';
 import '../widgets/app_header.dart';
 import '../widgets/dassbet_widgets.dart';
+import 'inviter_amis_screen.dart';
+import 'recharge/recharge_screen.dart';
 
 class AmisScreen extends StatefulWidget {
   const AmisScreen({super.key});
@@ -74,18 +76,49 @@ class _AmisScreenState extends State<AmisScreen> {
     return Fond(
       child: Column(
         children: [
-          AppHeader(prenom: _prenom, points: _points),
+          AppHeader(
+            prenom: _prenom,
+            points: _points,
+            onAddTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const RechargeScreen()),
+              ).then((_) => _chargerUtilisateur());
+            },
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 30, 20, 8),
-            child: Text(
-              'MES AMIS',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.poppins(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-                fontSize: 21,
-                letterSpacing: 0.4,
-              ),
+            child: Row(
+              children: [
+                const SizedBox(width: 38),
+                Expanded(
+                  child: Text(
+                    'MES AMIS',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.poppins(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 21,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const InviterAmisScreen()),
+                  ),
+                  child: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.20),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.person_add_alt_1_rounded,
+                        color: Colors.white, size: 18),
+                  ),
+                ),
+              ],
             ),
           ),
           Expanded(child: _buildBody()),

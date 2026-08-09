@@ -10,6 +10,7 @@ import '../widgets/dassbet_widgets.dart';
 import 'mon_compte_screen.dart';
 import 'aide_support_screen.dart';
 import 'conditions_screen.dart';
+import 'recharge/recharge_screen.dart';
 
 class ParametresScreen extends StatefulWidget {
   const ParametresScreen({super.key});
@@ -75,7 +76,16 @@ class _ParametresScreenState extends State<ParametresScreen> {
     return Fond(
       child: Column(
         children: [
-          AppHeader(prenom: _prenom, points: _points),
+          AppHeader(
+            prenom: _prenom,
+            points: _points,
+            onAddTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const RechargeScreen()),
+              ).then((_) => _chargerUtilisateur());
+            },
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 26, 20, 8),
             child: Text(

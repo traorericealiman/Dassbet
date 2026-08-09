@@ -5,6 +5,7 @@ import '../screens/mon_compte_screen.dart';
 import '../screens/aide_support_screen.dart';
 import '../screens/conditions_screen.dart';
 import '../screens/notifications_screen.dart';
+import '../screens/recharge/recharge_screen.dart';
 
 /// Menu latéral (drawer) regroupant le profil et les réglages :
 /// mon compte, notifications, confidentialité, paiements, aide, conditions.
@@ -95,32 +96,58 @@ class AppDrawer extends StatelessWidget {
               // Carte solde rapide
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Container(
-                  width: double.infinity,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.20),
+                child: Material(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                        color: Colors.white.withOpacity(0.4), width: 1),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.account_balance_wallet_rounded,
-                          color: Colors.white, size: 18),
-                      const SizedBox(width: 8),
-                      Text('Solde : ',
-                          style: GoogleFonts.poppins(
-                              color: Colors.white.withOpacity(0.9),
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13)),
-                      Text('${_formatSolde(solde)} F',
-                          style: GoogleFonts.poppins(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 14)),
-                    ],
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const RechargeScreen()),
+                      );
+                    },
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 14),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.20),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                            color: Colors.white.withOpacity(0.4), width: 1),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.account_balance_wallet_rounded,
+                              color: Colors.white, size: 18),
+                          const SizedBox(width: 8),
+                          Text('Solde : ',
+                              style: GoogleFonts.poppins(
+                                  color: Colors.white.withOpacity(0.9),
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13)),
+                          Text('${_formatSolde(solde)} F',
+                              style: GoogleFonts.poppins(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14)),
+                          const Spacer(),
+                          Container(
+                            width: 26,
+                            height: 26,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF36C45F),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.add_rounded,
+                                color: Colors.white, size: 16),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),

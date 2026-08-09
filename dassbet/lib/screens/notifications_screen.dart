@@ -8,6 +8,7 @@ import '../widgets/navbar.dart';
 import '../widgets/app_header.dart';
 import '../widgets/dassbet_widgets.dart';
 import 'dames/dames_jeu_screen.dart';
+import 'recharge/recharge_screen.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -154,7 +155,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return Fond(
       child: Column(
         children: [
-          AppHeader(prenom: _prenom, points: _points),
+          AppHeader(
+            prenom: _prenom,
+            points: _points,
+            onAddTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const RechargeScreen()),
+              ).then((_) => _chargerUtilisateur());
+            },
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 30, 20, 8),
             child: Row(

@@ -166,6 +166,10 @@ class _DamesMatchmakingScreenState extends State<DamesMatchmakingScreen> {
           SelecteurMise(
             controller: _controllerMise,
             pointsDisponibles: _points,
+            onRecharge: () async {
+              final p = await AuthStorage.lirePoints();
+              if (mounted) setState(() => _points = p);
+            },
           ),
           if (_erreur != null) ...[
             const SizedBox(height: 14),

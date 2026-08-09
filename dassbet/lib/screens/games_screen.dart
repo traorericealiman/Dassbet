@@ -6,6 +6,8 @@ import '../widgets/navbar.dart';
 import '../widgets/app_header.dart';
 import '../models/game_item.dart';
 import 'dames/dames_choix_adversaire_screen.dart';
+import 'gode/gode_choix_adversaire_screen.dart';
+import 'recharge/recharge_screen.dart';
 
 class GamesScreen extends StatefulWidget {
   const GamesScreen({super.key});
@@ -15,7 +17,7 @@ class GamesScreen extends StatefulWidget {
 }
 
 class _GamesScreenState extends State<GamesScreen> {
-  int _navIndex = 2; 
+  int _navIndex = 2;
 
   String _prenom = '';
   int _points = 0;
@@ -45,6 +47,12 @@ class _GamesScreenState extends State<GamesScreen> {
           AppHeader(
             prenom: _prenom,
             points: _points,
+            onAddTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const RechargeScreen()),
+              ).then((_) => _chargerUtilisateur());
+            },
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 40, 20, 8),
@@ -108,6 +116,12 @@ class _GameCard extends StatelessWidget {
             Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => const DamesChoixAdversaireScreen(),
+              ),
+            );
+          } else if (game.title == 'LE GODÉ') {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const GodeChoixAdversaireScreen(),
               ),
             );
           } else {

@@ -403,6 +403,18 @@ class _FeuilleMise extends StatefulWidget {
 
 class _FeuilleMiseState extends State<_FeuilleMise> {
   String? _erreur;
+  late int _points;
+
+  @override
+  void initState() {
+    super.initState();
+    _points = widget.pointsDisponibles;
+  }
+
+  Future<void> _rafraichirPoints() async {
+    final p = await AuthStorage.lirePoints();
+    if (mounted) setState(() => _points = p);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -436,7 +448,8 @@ class _FeuilleMiseState extends State<_FeuilleMise> {
             const SizedBox(height: 16),
             SelecteurMise(
               controller: widget.controller,
-              pointsDisponibles: widget.pointsDisponibles,
+              pointsDisponibles: _points,
+              onRecharge: _rafraichirPoints,
             ),
             if (_erreur != null) ...[
               const SizedBox(height: 12),
@@ -452,7 +465,7 @@ class _FeuilleMiseState extends State<_FeuilleMise> {
                   setState(() => _erreur = 'Entrez une mise valide.');
                   return;
                 }
-                if (mise > widget.pointsDisponibles) {
+                if (mise > _points) {
                   setState(() => _erreur = 'Points insuffisants.');
                   return;
                 }

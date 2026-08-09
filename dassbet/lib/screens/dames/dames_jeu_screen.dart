@@ -92,42 +92,15 @@ class _DamesJeuScreenState extends State<DamesJeuScreen> {
 
     if (nouvellePartie.tour != _partie!.tour ||
         nouvellePartie.statut != _partie!.statut) {
-      // Comparé AVANT d'écraser _partie, pour détecter ce qui a changé
-      // côté adversaire pendant notre absence (prise subie, tour qui
-      // redevient le nôtre).
-      final ancienNombrePions =
-          _compterPieces(_partie!.plateau, _partie!.monCamp);
-      final nouveauNombrePions =
-          _compterPieces(nouvellePartie.plateau, nouvellePartie.monCamp);
-      final jaiPerduUnPion = nouveauNombrePions < ancienNombrePions;
-      final estMaintenantMonTour =
-          !_partie!.cEstMonTour && nouvellePartie.cEstMonTour;
-
       setState(() {
         _partie = nouvellePartie;
         _caseSelectionnee = null;
         _destinations = {};
         _casesEnPrise = {};
       });
-
-      if (nouvellePartie.estTerminee) {
-        if (nouvellePartie.estNulle) {
-          SoundService.nulle();
-        } else if (nouvellePartie.jaiGagne) {
-          SoundService.victoire();
-        } else {
-          SoundService.defaite();
-        }
-        _rafraichirSolde();
-      } else {
-        if (jaiPerduUnPion) SoundService.priseSubie();
-        if (estMaintenantMonTour) SoundService.tour();
-      }
+      if (nouvellePartie.estTerminee) _rafraichirSolde();
     }
   }
-
-  static int _compterPieces(Map<int, String> plateau, String camp) =>
-      plateau.values.where((v) => v.startsWith(camp)).length;
 
   Future<void> _rafraichirSolde() async {
     final result = await ApiService.profil();
@@ -196,20 +169,6 @@ class _DamesJeuScreenState extends State<DamesJeuScreen> {
     });
   }
 
-  /// Détecte si le coup joué vient de promouvoir un pion en dame,
-  /// en comparant le contenu de la case de départ (avant) au contenu
-  /// de la case d'arrivée (après), renvoyés par le serveur.
-  static bool _estUnePromotion(
-    Map<int, String> plateauAvant,
-    Map<int, String> plateauApres,
-    CoupDames coup,
-  ) {
-    final avant = plateauAvant[coup.depart];
-    final apres = plateauApres[coup.arrivee];
-    if (avant == null || apres == null) return false;
-    return avant.endsWith('p') && apres.endsWith('d');
-  }
-
   Future<void> _jouerCoup(CoupDames coup) async {
     final partieActuelle = _partie!;
     final camp = partieActuelle.monCamp;
@@ -274,20 +233,7 @@ class _DamesJeuScreenState extends State<DamesJeuScreen> {
         }
         _rafraichirSolde();
       } else {
-        final promue = _estUnePromotion(
-          partieActuelle.plateau,
-          nouvellePartie.plateau,
-          coup,
-        );
-        if (promue) {
-          SoundService.dame();
-        } else if (coup.prises.length > 1) {
-          SoundService.priseMultiple();
-        } else if (coup.estUnePrise) {
-          SoundService.prise();
-        } else {
-          SoundService.coup();
-        }
+        SoundService.coup();
       }
     } else {
       setState(() {
@@ -295,7 +241,6 @@ class _DamesJeuScreenState extends State<DamesJeuScreen> {
         _robotReflechit = false;
         _plateauOptimiste = null;
       });
-      SoundService.erreur();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(result.erreur ?? 'Coup impossible, actualisation…'),

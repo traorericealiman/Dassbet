@@ -127,6 +127,115 @@ def demandes_recues(user_id):
         return jsonify({"erreur": "Erreur serveur"}), 500
 
 
+# ── GET /amis/invitation/<code> ──────────────────────────────
+# Route PUBLIQUE (pas de token) : permet d'afficher "X vous invite"
+# avant même que la personne ne soit connectée.
+@amis_bp.route("/invitation/<code>", methods=["GET"])
+def voir_invitation(code):
+    code_normalise = code.strip().upper()
+    if not code_normalise:
+        return jsonify({"erreur": "Code d'invitation invalide"}), 400
+
+    try:
+        res = (
+            supabase.table("profils")
+            .select("id, prenom")
+            .eq("code_invitation", code_normalise)
+            .execute()
+        )
+        if not res.data:
+            return jsonify({"erreur": "Ce lien d'invitation n'est plus valide"}), 404
+
+        return jsonify({"prenom": res.data[0]["prenom"]}), 200
+
+    except Exception:
+        current_app.logger.exception("Erreur consultation invitation")
+        return jsonify({"erreur": "Erreur serveur"}), 500
+
+
+# ── POST /amis/invitation/<code>/rejoindre ───────────────────
+# Route protégée : l'utilisateur connecté devient AMI DIRECTEMENT
+# (pas de demande à valider) avec le propriétaire du lien.
+@amis_bp.route("/invitation/<code>/rejoindre", methods=["POST"])
+@token_requis
+def rejoindre_invitation(user_id, code):
+    code_normalise = code.strip().upper()
+    if not code_normalise:
+        return jsonify({"erreur": "Code d'invitation invalide"}), 400
+
+    try:
+        res = (
+            supabase.table("profils")
+            .select("id, prenom")
+            .eq("code_invitation", code_normalise)
+            .execute()
+        )
+        if not res.data:
+            return jsonify({"erreur": "Ce lien d'invitation n'est plus valide"}), 404
+
+        inviteur = res.data[0]
+        inviteur_id = inviteur["id"]
+
+        if inviteur_id == user_id:
+            return jsonify({"erreur": "Vous ne pouvez pas utiliser votre propre lien"}), 400
+
+        existante = (
+            supabase.table("amis")
+            .select("id, statut")
+            .or_(
+                f"and(demandeur_id.eq.{user_id},destinataire_id.eq.{inviteur_id}),"
+                f"and(demandeur_id.eq.{inviteur_id},destinataire_id.eq.{user_id})"
+            )
+            .execute()
+        )
+
+        if existante.data:
+            relation = existante.data[0]
+            if relation["statut"] == "accepte":
+                return jsonify({
+                    "message": f"Vous êtes déjà ami avec {inviteur['prenom']}",
+                    "prenom": inviteur["prenom"],
+                }), 200
+            if relation["statut"] == "bloque":
+                return jsonify({"erreur": "Impossible de devenir ami avec cette personne"}), 403
+
+            # Demande en attente ou refusée : le lien d'invitation la fait
+            # directement passer à "accepté".
+            supabase.table("amis").update({"statut": "accepte"}).eq(
+                "id", relation["id"]
+            ).execute()
+            amitie_id = relation["id"]
+        else:
+            res_ins = (
+                supabase.table("amis")
+                .insert({
+                    "demandeur_id":    inviteur_id,
+                    "destinataire_id": user_id,
+                    "statut":          "accepte",
+                })
+                .execute()
+            )
+            amitie_id = res_ins.data[0]["id"]
+
+        prenom_nouvel_ami = _prenom_de(user_id)
+        creer_notification(
+            profil_id=inviteur_id,
+            type_="nouvel_ami",
+            titre="Nouvel ami !",
+            message=f"{prenom_nouvel_ami} a rejoint Dassbet via votre lien d'invitation et est maintenant votre ami.",
+            amitie_id=amitie_id,
+        )
+
+        return jsonify({
+            "message": f"Vous êtes maintenant ami avec {inviteur['prenom']} !",
+            "prenom": inviteur["prenom"],
+        }), 200
+
+    except Exception:
+        current_app.logger.exception("Erreur acceptation invitation")
+        return jsonify({"erreur": "Erreur serveur"}), 500
+
+
 # ── POST /amis/demande ───────────────────────────────────────
 # Body JSON : { "destinataire_id": "<uuid>" }
 @amis_bp.route("/demande", methods=["POST"])

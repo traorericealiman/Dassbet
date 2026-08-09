@@ -1,5 +1,6 @@
 import os
 import re
+import secrets
 import bcrypt
 import jwt
 from datetime import datetime, timedelta, timezone
@@ -12,6 +13,11 @@ auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 JWT_SECRET         = os.environ["JWT_SECRET"]  # ← Pas de fallback : plante en prod si absent
 JWT_ALGORITHM      = "HS256"
 JWT_EXPIRATION_JOURS = 30
+
+# Alphabet sans caractères ambigus (pas de 0/O, 1/I/L) — plus facile à
+# lire/retaper si le code est transmis oralement ou par SMS.
+_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+_CODE_LONGUEUR = 7
 
 # ── Importer le limiter depuis app.py ─────────────────────────
 # Le limiter est défini dans app.py et partagé via l'app Flask.
@@ -65,6 +71,21 @@ def _generer_token(user_id: str) -> str:
 def _erreur_generique_auth():
     """Message volontairement vague — empêche l'énumération de comptes."""
     return jsonify({"erreur": "Numéro ou mot de passe incorrect"}), 401
+
+
+def _generer_code_invitation() -> str:
+    """Génère un code d'invitation court, lisible et unique."""
+    for _ in range(10):
+        code = "".join(secrets.choice(_CODE_ALPHABET) for _ in range(_CODE_LONGUEUR))
+        existe = (
+            supabase.table("profils")
+            .select("id")
+            .eq("code_invitation", code)
+            .execute()
+        )
+        if not existe.data:
+            return code
+    raise RuntimeError("Impossible de générer un code d'invitation unique")
 
 
 # ── POST /auth/inscription ────────────────────────────────────
@@ -130,6 +151,7 @@ def inscription():
 
         # ── Insérer le profil avec le mot de passe haché ─────
         hash_mdp = _hacher_mdp(mot_de_passe)
+        code_invitation = _generer_code_invitation()
 
         res = (
             supabase.table("profils")
@@ -140,6 +162,7 @@ def inscription():
                 "telephone":      telephone,
                 "mot_de_passe":   hash_mdp,
                 "points":         5000,
+                "code_invitation": code_invitation,
             })
             .execute()
         )
@@ -157,6 +180,7 @@ def inscription():
             "access_token": token,
             "prenom":       prenom,
             "points":       5000,
+            "code_invitation": code_invitation,
         }), 201
 
     except Exception:
@@ -272,7 +296,7 @@ def profil(user_id):
     try:
         res = (
             supabase.table("profils")
-            .select("id, prenom, genre, date_naissance, telephone, points, en_ligne, derniere_connexion")
+            .select("id, prenom, genre, date_naissance, telephone, points, en_ligne, derniere_connexion, code_invitation")
             .eq("id", user_id)
             .single()
             .execute()

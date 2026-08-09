@@ -11,6 +11,7 @@ import 'screens/parametres_screen.dart';
 import 'screens/mon_compte_screen.dart';
 import 'screens/aide_support_screen.dart';
 import 'screens/conditions_screen.dart';
+import 'screens/invitation_recue_screen.dart';
 import 'services/settings_service.dart';
 
 void main() async {
@@ -48,6 +49,19 @@ class DassbetApp extends StatelessWidget {
         '/parametres/compte': (_) => const MonCompteScreen(),
         '/parametres/aide': (_) => const AideSupportScreen(),
         '/parametres/conditions': (_) => const ConditionsScreen(),
+      },
+      // Lien d'invitation partageable : https://<domaine>/#/invite/<code>
+      // (vérifié seulement si le nom de route ne correspond à rien dans `routes` ci-dessus)
+      onGenerateRoute: (settings) {
+        final uri = Uri.parse(settings.name ?? '');
+        if (uri.pathSegments.length == 2 && uri.pathSegments.first == 'invite') {
+          final code = uri.pathSegments[1];
+          return MaterialPageRoute(
+            builder: (_) => InvitationRecueScreen(code: code),
+            settings: settings,
+          );
+        }
+        return null;
       },
     );
   }

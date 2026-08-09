@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../screens/recharge/recharge_screen.dart';
 
-/// En-tête réutilisable : bandeau jaune pleine largeur avec
-/// profil (avatar + prénom) et solde actuel + bouton d'ajout.
 class AppHeader extends StatelessWidget {
   final String prenom;
   final int points;
@@ -16,6 +15,17 @@ class AppHeader extends StatelessWidget {
     this.onAddTap,
     this.onProfileTap,
   });
+
+  void _handleRecharge(BuildContext context) {
+    if (onAddTap != null) {
+      onAddTap!();
+    } else {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const RechargeScreen()),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -77,30 +87,35 @@ class AppHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          // ── Solde ──
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text('${_format(points)} F',
-                  style: GoogleFonts.poppins(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 17,
-                  )),
-            ],
-          ),
-          const SizedBox(width: 10),
+          // ── Solde + Bouton Recharge (+) ──
           GestureDetector(
-            onTap: onAddTap,
-            child: Container(
-              width: 32,
-              height: 32,
-              decoration: const BoxDecoration(
-                color: Color(0xFF36C45F),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.add_rounded,
-                  color: Colors.white, size: 18),
+            onTap: () => _handleRecharge(context),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text('${_format(points)} F',
+                        style: GoogleFonts.poppins(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 17,
+                        )),
+                  ],
+                ),
+                const SizedBox(width: 10),
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF36C45F),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.add_rounded,
+                      color: Colors.white, size: 18),
+                ),
+              ],
             ),
           ),
         ],
