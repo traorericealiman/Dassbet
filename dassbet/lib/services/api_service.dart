@@ -16,11 +16,7 @@ class ApiResult<T> {
 
 class ApiService {
   // ── URL de base ──────────────────────────────────────────────
-  // En dev local : http://10.0.2.2:5000 (émulateur Android) ou http://localhost:5000 (web/iOS sim)
-  // En prod : remplacez par votre domaine HTTPS.
-  static const String _baseUrl = kDebugMode
-      ? 'http://127.0.0.1:5000' // émulateur Android ↔ localhost
-      : 'https://api.dassbet.com'; // prod HTTPS obligatoire
+  static const String _baseUrl = 'https://dassbet.onrender.com';
 
   static const Duration _timeout = Duration(seconds: 15);
 
@@ -66,7 +62,6 @@ class ApiService {
     } on HttpException {
       return const ApiResult.failure('Erreur réseau inattendue.');
     } catch (e) {
-      // En prod on log l'erreur réelle, mais on renvoie un message générique
       debugPrint('[ApiService] Erreur: $e');
       return const ApiResult.failure(
           'Une erreur inattendue est survenue. Réessayez.');
@@ -170,7 +165,6 @@ class ApiService {
         return ApiResult.failure(
             json['erreur'] as String? ?? 'Données invalides.');
       case 401:
-        // Token expiré → on vide le stockage
         AuthStorage.supprimerSession();
         return ApiResult.failure(
             json['erreur'] as String? ?? 'Session expirée. Reconnectez-vous.');
@@ -186,9 +180,8 @@ class ApiService {
       case 500:
       case 502:
       case 503:
-        // On n'expose PAS le message serveur en prod (il peut contenir des infos sensibles)
         return const ApiResult.failure(
-            'Le serveur rencontre un problème. Réessayez dans un instant.');
+            'Le serveur rencontre un problème.');
       default:
         return ApiResult.failure(
             'Erreur inattendue (code ${response.statusCode}).');
@@ -197,7 +190,6 @@ class ApiService {
 
   // ── Routes publiques ─────────────────────────────────────────
 
-  /// Inscrit un nouvel utilisateur et stocke le token.
   static Future<ApiResult<Map<String, dynamic>>> inscription({
     required String prenom,
     required String genre,
@@ -205,7 +197,6 @@ class ApiService {
     required String telephone,
     required String motDePasse,
   }) async {
-    // Validation côté client (défense en profondeur)
     final errClient = _validerInscription(
       telephone: telephone,
       motDePasse: motDePasse,
@@ -227,7 +218,6 @@ class ApiService {
     return result;
   }
 
-  /// Connecte un utilisateur et stocke le token.
   static Future<ApiResult<Map<String, dynamic>>> connexion({
     required String telephone,
     required String motDePasse,
@@ -249,17 +239,14 @@ class ApiService {
 
   // ── Routes protégées ─────────────────────────────────────────
 
-  /// Récupère le profil de l'utilisateur connecté.
   static Future<ApiResult<Map<String, dynamic>>> profil() async {
     return _get('/auth/profil');
   }
 
-  /// Récupère la liste des amis (relations acceptées) de l'utilisateur connecté.
   static Future<ApiResult<Map<String, dynamic>>> amis() async {
     return _get('/amis');
   }
 
-  /// Invite un ami à jouer (crée une notification "demande_match" côté ami).
   static Future<ApiResult<Map<String, dynamic>>> inviterAmiJeu(
     String amitieId, {
     String? jeu,
@@ -273,15 +260,12 @@ class ApiService {
 
   // ── Mon compte ───────────────────────────────────────────────
 
-  /// Modifie le nom d'utilisateur (prénom affiché).
   static Future<ApiResult<Map<String, dynamic>>> modifierPrenom(
       String prenom) async {
     final result =
         await _patch('/auth/profil', {'prenom': prenom.trim()});
 
     if (result.ok) {
-      // Met à jour la session locale pour que le nouveau nom
-      // s'affiche immédiatement partout dans l'app.
       final token = await AuthStorage.lireToken();
       final userId = await AuthStorage.lireUserId();
       final points = await AuthStorage.lirePoints();
@@ -297,7 +281,6 @@ class ApiService {
     return result;
   }
 
-  /// Change le mot de passe (exige l'ancien pour confirmation).
   static Future<ApiResult<Map<String, dynamic>>> changerMotDePasse({
     required String ancienMotDePasse,
     required String nouveauMotDePasse,
@@ -314,28 +297,23 @@ class ApiService {
 
   // ── Notifications ───────────────────────────────────────────
 
-  /// Récupère les notifications de l'utilisateur connecté (+ compteur non lues).
   static Future<ApiResult<Map<String, dynamic>>> notifications() async {
     return _get('/notifications');
   }
 
-  /// Récupère uniquement le nombre de notifications non lues (léger, pour badge).
   static Future<ApiResult<Map<String, dynamic>>> compteurNotifications() async {
     return _get('/notifications/compteur');
   }
 
-  /// Marque une notification comme lue.
   static Future<ApiResult<Map<String, dynamic>>> marquerNotificationLue(
       String id) async {
     return _post('/notifications/$id/lue', {}, authentifie: true);
   }
 
-  /// Marque toutes les notifications comme lues.
   static Future<ApiResult<Map<String, dynamic>>> marquerToutesLues() async {
     return _post('/notifications/tout-lire', {}, authentifie: true);
   }
 
-  /// Supprime une notification.
   static Future<ApiResult<Map<String, dynamic>>> supprimerNotification(
       String id) async {
     return _delete('/notifications/$id');
@@ -343,7 +321,6 @@ class ApiService {
 
   // ── Jeu de dames ─────────────────────────────────────────────
 
-  /// Crée une partie de dames contre le robot.
   static Future<ApiResult<Map<String, dynamic>>> damesCreerPartieRobot({
     required int mise,
     required String niveau,
@@ -352,7 +329,6 @@ class ApiService {
         authentifie: true);
   }
 
-  /// Invite un ami à jouer aux dames pour une mise donnée.
   static Future<ApiResult<Map<String, dynamic>>> damesInviterAmi({
     required String amitieId,
     required int mise,
@@ -361,28 +337,24 @@ class ApiService {
         authentifie: true);
   }
 
-  /// Accepte une invitation aux dames reçue d'un ami.
   static Future<ApiResult<Map<String, dynamic>>> damesAccepterInvitation(
       String partieId) {
     return _post('/dames/parties/$partieId/accepter', {}, authentifie: true);
   }
 
-  /// Refuse une invitation aux dames reçue d'un ami.
   static Future<ApiResult<Map<String, dynamic>>> damesRefuserInvitation(
       String partieId) {
     return _post('/dames/parties/$partieId/refuser', {}, authentifie: true);
   }
 
-  /// Récupère l'état actuel d'une partie (plateau, tour, coups légaux…).
   static Future<ApiResult<Map<String, dynamic>>> damesEtatPartie(
       String partieId) {
     return _get('/dames/parties/$partieId');
   }
 
-  /// Joue un coup (chemin complet, y compris les prises en chaîne).
   static Future<ApiResult<Map<String, dynamic>>> damesJouerCoup({
     required String partieId,
-    required List<int> chemin,
+    required List chemin,
   }) {
     return _post(
       '/dames/parties/$partieId/coup',
@@ -391,38 +363,31 @@ class ApiService {
     );
   }
 
-  /// Abandonne une partie en cours.
   static Future<ApiResult<Map<String, dynamic>>> damesAbandonner(
       String partieId) {
     return _post('/dames/parties/$partieId/abandonner', {},
         authentifie: true);
   }
 
-  /// Rejoint la file d'attente pour un adversaire aléatoire.
   static Future<ApiResult<Map<String, dynamic>>> damesRejoindreMatchmaking(
       int mise) {
     return _post('/dames/matchmaking/rejoindre', {'mise': mise},
         authentifie: true);
   }
 
-  /// Quitte la file d'attente (et récupère sa mise).
   static Future<ApiResult<Map<String, dynamic>>> damesQuitterMatchmaking() {
     return _post('/dames/matchmaking/quitter', {}, authentifie: true);
   }
 
-  /// Vérifie si un adversaire aléatoire a été trouvé.
   static Future<ApiResult<Map<String, dynamic>>> damesStatutMatchmaking() {
     return _get('/dames/matchmaking/statut');
   }
 
-  /// Déconnecte et vide la session locale.
   static Future<void> deconnexion() async {
-    // Appel serveur best-effort (on ne bloque pas si réseau KO)
     try {
       await _post('/auth/deconnexion', {}, authentifie: true)
           .timeout(const Duration(seconds: 5));
     } catch (_) {}
-    // Toujours vider localement
     await AuthStorage.supprimerSession();
   }
 
@@ -445,7 +410,6 @@ class ApiService {
     }
   }
 
-  /// Validation locale minimale (le backend revalide côté serveur).
   static String? _validerInscription({
     required String telephone,
     required String motDePasse,

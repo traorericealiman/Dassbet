@@ -3,6 +3,6 @@ flask_cors==6.0.5
 flask_limiter==4.1.1
 PyJWT==2.13.0
 python-dotenv==1.2.2
-python_bcrypt==0.3.2
+bcrypt==4.2.0
 supabase==2.31.0
 gunicorn==21.2.0
