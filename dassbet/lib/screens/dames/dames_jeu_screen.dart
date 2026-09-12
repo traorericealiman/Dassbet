@@ -9,6 +9,8 @@ import '../../widgets/fond.dart';
 import '../../widgets/dassbet_widgets.dart';
 import '../../widgets/dames/plateau_dames.dart';
 import '../../widgets/dames/recap_partie.dart';
+import '../../widgets/resultat_overlay.dart';
+import 'dames_choix_adversaire_screen.dart';
 
 class DamesJeuScreen extends StatefulWidget {
   final String partieId;
@@ -33,8 +35,15 @@ class _DamesJeuScreenState extends State<DamesJeuScreen> {
   Set<int> _destinations = {};
   Set<int> _casesEnPrise = {};
 
+  // Rejoue visuellement le coup du robot / de l'adversaire dès qu'on le
+  // connaît (case de départ + destination), exactement comme la
+  // sélection du joueur — plus besoin d'un texte "à vous / il réfléchit".
+  int? _caseAdversaire;
+  Set<int> _destinationAdversaire = {};
+  Set<int> _casesEnPriseAdversaire = {};
+  bool _animationAdversaireEnCours = false;
+
   bool _coupEnCours = false;
-  bool _robotReflechit = false;
   Map<int, String>? _plateauOptimiste;
   bool _actionEnCours = false;
 
@@ -82,6 +91,7 @@ class _DamesJeuScreenState extends State<DamesJeuScreen> {
 
   Future<void> _rafraichir() async {
     if (!mounted || _coupEnCours || _actionEnCours) return;
+    if (_animationAdversaireEnCours) return;
     if (_partie == null || _partie!.estTerminee) return;
 
     final result = await ApiService.damesEtatPartie(widget.partieId);
@@ -89,17 +99,73 @@ class _DamesJeuScreenState extends State<DamesJeuScreen> {
 
     final nouvellePartie =
         PartieDames.fromJson(result.data!['partie'] as Map<String, dynamic>);
+    final ancienne = _partie!;
 
-    if (nouvellePartie.tour != _partie!.tour ||
-        nouvellePartie.statut != _partie!.statut) {
+    if (nouvellePartie.tour != ancienne.tour ||
+        nouvellePartie.statut != ancienne.statut) {
+      // Ce n'était pas mon tour et le plateau a changé entre-temps :
+      // c'est que l'adversaire humain vient de jouer. On retrouve son
+      // coup par différence et on le "rejoue" visuellement avant
+      // d'afficher l'état final, comme pour le robot.
+      final campAdverse = ancienne.monCamp == 'j1' ? 'j2' : 'j1';
+      final coupAdversaire = !ancienne.cEstMonTour && !ancienne.contreRobot
+          ? detecterCoup(ancienne.plateau, nouvellePartie.plateau, campAdverse)
+          : null;
+
+      if (coupAdversaire != null) {
+        await _rejouerCoupAdversaire(coupAdversaire, delaiMs: 700);
+        if (!mounted) return;
+      }
+
       setState(() {
         _partie = nouvellePartie;
         _caseSelectionnee = null;
         _destinations = {};
         _casesEnPrise = {};
+        _caseAdversaire = null;
+        _destinationAdversaire = {};
+        _casesEnPriseAdversaire = {};
       });
-      if (nouvellePartie.estTerminee) _rafraichirSolde();
+
+      if (nouvellePartie.estTerminee) {
+        _rafraichirSolde();
+      } else if (coupAdversaire != null) {
+        if (coupAdversaire.prises.isNotEmpty) {
+          SoundService.priseSubie();
+        } else {
+          SoundService.tour();
+        }
+      }
     }
+  }
+
+  /// Affiche brièvement la case de départ puis la destination d'un coup
+  /// déjà connu (robot ou adversaire), pour donner l'impression qu'on le
+  /// voit "réfléchir puis jouer" — sans aucun texte ni bouton.
+  Future<void> _rejouerCoupAdversaire(
+    CoupDetecte coup, {
+    required int delaiMs,
+  }) async {
+    setState(() {
+      _animationAdversaireEnCours = true;
+      _caseAdversaire = coup.depart;
+      _destinationAdversaire = {};
+      _casesEnPriseAdversaire = {};
+    });
+
+    final phaseSelection = (delaiMs * 0.4).round();
+    await Future.delayed(Duration(milliseconds: phaseSelection));
+    if (!mounted) return;
+
+    setState(() {
+      _destinationAdversaire = {coup.arrivee};
+      _casesEnPriseAdversaire = coup.prises;
+    });
+
+    await Future.delayed(Duration(milliseconds: delaiMs - phaseSelection));
+    if (!mounted) return;
+
+    _animationAdversaireEnCours = false;
   }
 
   Future<void> _rafraichirSolde() async {
@@ -123,6 +189,7 @@ class _DamesJeuScreenState extends State<DamesJeuScreen> {
   void _onTapCase(int caseNum) {
     final partie = _partie;
     if (partie == null || !partie.cEstMonTour || _coupEnCours) return;
+    if (_animationAdversaireEnCours) return;
 
     final coupsParDepart = partie.coupsParDepart;
 
@@ -185,12 +252,18 @@ class _DamesJeuScreenState extends State<DamesJeuScreen> {
 
     setState(() {
       _coupEnCours = true;
-      _robotReflechit = contreRobot;
       _caseSelectionnee = null;
       _destinations = {};
       _casesEnPrise = {};
       _plateauOptimiste = plateauApresMonCoup;
     });
+
+    // Mon propre coup : son de prise (simple ou en chaîne) ou déplacement.
+    if (coup.estUnePrise) {
+      coup.prises.length > 1 ? SoundService.priseMultiple() : SoundService.prise();
+    } else {
+      SoundService.coup();
+    }
 
     final debut = DateTime.now();
 
@@ -202,26 +275,50 @@ class _DamesJeuScreenState extends State<DamesJeuScreen> {
     if (!mounted) return;
 
     if (result.ok && result.data != null) {
+      final nouvellePartie =
+          PartieDames.fromJson(result.data!['partie'] as Map<String, dynamic>);
+
       if (contreRobot) {
         // Délai minimum perceptible pour que le robot "réfléchisse" —
         // plus long selon le niveau, même si le serveur a déjà répondu.
-        const delais = {'facile': 550, 'moyen': 950, 'difficile': 1500};
-        final cible = delais[partieActuelle.niveauRobot] ?? 950;
+        const delais = {'facile': 700, 'moyen': 1100, 'difficile': 1700};
+        final cible = delais[partieActuelle.niveauRobot] ?? 1100;
         final ecoule = DateTime.now().difference(debut).inMilliseconds;
-        final attente = cible - ecoule;
-        if (attente > 0) {
-          await Future.delayed(Duration(milliseconds: attente));
+        final attenteRestante = cible - ecoule;
+
+        final campRobot = camp == 'j1' ? 'j2' : 'j1';
+        final coupRobot = detecterCoup(
+          plateauApresMonCoup,
+          nouvellePartie.plateau,
+          campRobot,
+        );
+
+        if (coupRobot != null) {
+          await _rejouerCoupAdversaire(
+            coupRobot,
+            delaiMs: attenteRestante > 300 ? attenteRestante : 300,
+          );
+          if (!mounted) return;
+          if (!nouvellePartie.estTerminee) {
+            if (coupRobot.prises.isNotEmpty) {
+              SoundService.priseSubie();
+            } else {
+              SoundService.tour();
+            }
+          }
+        } else if (attenteRestante > 0) {
+          await Future.delayed(Duration(milliseconds: attenteRestante));
         }
         if (!mounted) return;
       }
 
-      final nouvellePartie =
-          PartieDames.fromJson(result.data!['partie'] as Map<String, dynamic>);
       setState(() {
         _partie = nouvellePartie;
         _plateauOptimiste = null;
-        _robotReflechit = false;
         _coupEnCours = false;
+        _caseAdversaire = null;
+        _destinationAdversaire = {};
+        _casesEnPriseAdversaire = {};
       });
       if (nouvellePartie.estTerminee) {
         if (nouvellePartie.estNulle) {
@@ -232,15 +329,16 @@ class _DamesJeuScreenState extends State<DamesJeuScreen> {
           SoundService.defaite();
         }
         _rafraichirSolde();
-      } else {
-        SoundService.coup();
       }
     } else {
       setState(() {
         _coupEnCours = false;
-        _robotReflechit = false;
         _plateauOptimiste = null;
+        _caseAdversaire = null;
+        _destinationAdversaire = {};
+        _casesEnPriseAdversaire = {};
       });
+      SoundService.erreur();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(result.erreur ?? 'Coup impossible, actualisation…'),
@@ -329,8 +427,64 @@ class _DamesJeuScreenState extends State<DamesJeuScreen> {
     }
   }
 
+  /// Relance directement une nouvelle partie contre le robot avec les
+  /// m\u00eames r\u00e9glages (m\u00eame mise, m\u00eame niveau) : pas de retour au menu.
+  /// Pour une partie jou\u00e9e contre un ami ou via le matchmaking, on ne
+  /// conna\u00eet pas assez le contexte pour la relancer \u00e0 l'identique, donc
+  /// on renvoie vers le choix d'adversaire.
+  Future<void> _rejouer(PartieDames partie) async {
+    if (_actionEnCours) return;
+
+    if (!partie.contreRobot) {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(
+          builder: (_) => const DamesChoixAdversaireScreen(),
+        ),
+        (r) => r.isFirst,
+      );
+      return;
+    }
+
+    setState(() => _actionEnCours = true);
+    final result = await ApiService.damesCreerPartieRobot(
+      mise: partie.mise,
+      niveau: partie.niveauRobot ?? 'moyen',
+    );
+    if (!mounted) return;
+    setState(() => _actionEnCours = false);
+
+    if (result.ok && result.data != null) {
+      final nouvellePartie =
+          PartieDames.fromJson(result.data!['partie'] as Map<String, dynamic>);
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => DamesJeuScreen(
+            partieId: nouvellePartie.id,
+            partieInitiale: nouvellePartie,
+          ),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.erreur ?? 'Impossible de relancer une partie.'),
+          backgroundColor: const Color(0xFFE84C4C),
+        ),
+      );
+    }
+  }
+
+  bool get _afficheResultatPleinEcran =>
+      _partie != null && _partie!.estTerminee && !_chargement;
+
   @override
   Widget build(BuildContext context) {
+    // L'écran de résultat s'affiche en plein écran, sans la marge/le fond
+    // orange habituel — identique au rendu du Godé.
+    if (_afficheResultatPleinEcran) {
+      return Scaffold(body: _buildBody());
+    }
+
     return Fond(
       child: SafeArea(
         child: Padding(
@@ -527,11 +681,14 @@ class _DamesJeuScreenState extends State<DamesJeuScreen> {
 
   Widget _buildJeu(PartieDames partie) {
     final plateauAffiche = _plateauOptimiste ?? partie.plateau;
+    final estMonTour = partie.cEstMonTour &&
+        !_coupEnCours &&
+        !_animationAdversaireEnCours;
     return Column(
       children: [
         _buildTopBar(onAbandon: _actionEnCours ? null : _abandonner),
         const SizedBox(height: 10),
-        _buildInfosAdversaire(partie),
+        _buildInfosAdversaire(partie, estMonTour),
         const SizedBox(height: 14),
         Expanded(
           child: Center(
@@ -541,7 +698,10 @@ class _DamesJeuScreenState extends State<DamesJeuScreen> {
               caseSelectionnee: _caseSelectionnee,
               destinationsPossibles: _destinations,
               casesEnPrise: _casesEnPrise,
-              interactif: partie.cEstMonTour && !_coupEnCours,
+              caseAdversaire: _caseAdversaire,
+              destinationAdversaire: _destinationAdversaire,
+              casesEnPriseAdversaire: _casesEnPriseAdversaire,
+              interactif: estMonTour,
               onTapCase: _onTapCase,
             ),
           ),
@@ -554,13 +714,14 @@ class _DamesJeuScreenState extends State<DamesJeuScreen> {
           mise: partie.mise,
           gainPotentiel: partie.gainPotentiel,
         ),
-        const SizedBox(height: 12),
-        _buildStatutTour(partie),
       ],
     );
   }
 
-  Widget _buildInfosAdversaire(PartieDames partie) {
+  /// Barre d'infos sur l'adversaire — le point coloré indique
+  /// simplement à qui c'est le tour (vert = vous, orange = l'autre),
+  /// le plateau se charge de montrer *ce qui* se joue.
+  Widget _buildInfosAdversaire(PartieDames partie, bool estMonTour) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
@@ -593,6 +754,29 @@ class _DamesJeuScreenState extends State<DamesJeuScreen> {
                   fontSize: 14,
                 )),
           ),
+          const SizedBox(width: 8),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            width: 9,
+            height: 9,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: estMonTour
+                  ? const Color(0xFF36D86A)
+                  : DamesTheme.reflexionAdverse,
+              boxShadow: [
+                BoxShadow(
+                  color: (estMonTour
+                          ? const Color(0xFF36D86A)
+                          : DamesTheme.reflexionAdverse)
+                      .withOpacity(0.7),
+                  blurRadius: 6,
+                  spreadRadius: 1,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
           Text('Mise ${partie.mise}',
               style: GoogleFonts.poppins(
                 color: Colors.white.withOpacity(0.9),
@@ -604,56 +788,12 @@ class _DamesJeuScreenState extends State<DamesJeuScreen> {
     );
   }
 
-  Widget _buildStatutTour(PartieDames partie) {
-    final String texte;
-    if (_robotReflechit) {
-      texte = 'Le robot réfléchit…';
-    } else if (_coupEnCours) {
-      texte = 'Coup en cours…';
-    } else if (partie.cEstMonTour) {
-      texte = 'À vous de jouer';
-    } else {
-      texte = 'En attente de ${partie.adversaire}…';
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-      decoration: BoxDecoration(
-        color: partie.cEstMonTour && !_coupEnCours
-            ? const Color(0xFF36D86A).withOpacity(0.85)
-            : Colors.white.withOpacity(0.18),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      alignment: Alignment.center,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (_robotReflechit) ...[
-            const SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(
-                strokeWidth: 2, color: Colors.white,
-              ),
-            ),
-            const SizedBox(width: 10),
-          ],
-          Text(texte,
-              style: GoogleFonts.poppins(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-                fontSize: 13.5,
-              )),
-        ],
-      ),
-    );
-  }
-
   Widget _buildResultat(PartieDames partie) {
     IconData icone;
     Color couleur;
     String titre;
     String message;
+    bool victoire = true;
 
     if (partie.statut == 'annulee') {
       icone = Icons.cancel_rounded;
@@ -663,63 +803,31 @@ class _DamesJeuScreenState extends State<DamesJeuScreen> {
     } else if (partie.estNulle) {
       icone = Icons.handshake_rounded;
       couleur = const Color(0xFFFFC400);
-      titre = 'Partie nulle';
+      titre = 'PARTIE NULLE';
       message = 'Votre mise de ${partie.mise} points vous a été remboursée.';
     } else if (partie.jaiGagne) {
       icone = Icons.emoji_events_rounded;
       couleur = const Color(0xFF36D86A);
-      titre = 'Victoire !';
+      titre = 'VICTOIRE !';
       message = 'Vous remportez ${partie.gainPotentiel} points.';
     } else {
       icone = Icons.sentiment_dissatisfied_rounded;
       couleur = const Color(0xFFE84C4C);
-      titre = 'Défaite';
+      titre = 'DÉFAITE';
       message = 'Vous perdez votre mise de ${partie.mise} points.';
+      victoire = false;
     }
 
-    return Column(
-      children: [
-        _buildTopBar(),
-        Expanded(
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 96,
-                  height: 96,
-                  decoration: BoxDecoration(color: couleur, shape: BoxShape.circle),
-                  child: Icon(icone, color: Colors.white, size: 48),
-                ),
-                const SizedBox(height: 22),
-                Text(titre,
-                    style: GoogleFonts.poppins(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 24,
-                    )),
-                const SizedBox(height: 8),
-                Text(message,
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.poppins(
-                      color: Colors.white.withOpacity(0.9),
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                    )),
-                const SizedBox(height: 32),
-                SizedBox(
-                  width: 240,
-                  child: DassbetButton(
-                    label: 'Retour aux jeux',
-                    trailingIcon: Icons.sports_esports_rounded,
-                    onTap: () => Navigator.of(context).popUntil((r) => r.isFirst),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
+    return ResultatOverlay(
+      icone: icone,
+      couleur: couleur,
+      titre: titre,
+      message: message,
+      victoire: victoire,
+      afficherRejouer: partie.statut != 'annulee',
+      rejouerEnCours: _actionEnCours,
+      onRetour: () => Navigator.of(context).popUntil((r) => r.isFirst),
+      onRejouer: () => _rejouer(partie),
     );
   }
 }

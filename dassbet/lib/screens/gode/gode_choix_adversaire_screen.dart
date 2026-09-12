@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../widgets/dassbet_widgets.dart';
 import '../../widgets/fond.dart';
 import 'gode_amis_screen.dart';
 import 'gode_robot_screen.dart';
 import 'gode_matchmaking_screen.dart';
 
-/// Premier écran du flux "Godé" : ami, robot ou adversaire aléatoire.
 class GodeChoixAdversaireScreen extends StatelessWidget {
   const GodeChoixAdversaireScreen({super.key});
 
@@ -75,7 +75,8 @@ class GodeChoixAdversaireScreen extends StatelessWidget {
               titre: 'Adversaire aléatoire',
               sousTitre: 'Affrontez un joueur en ligne au hasard',
               onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const GodeMatchmakingScreen()),
+                MaterialPageRoute(
+                    builder: (_) => const GodeMatchmakingScreen()),
               ),
             ),
           ],
@@ -109,9 +110,15 @@ class _OptionCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.16),
+            color: Colors.white,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withOpacity(0.28)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.08),
+                blurRadius: 14,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
           child: Row(
             children: [
@@ -119,10 +126,10 @@ class _OptionCard extends StatelessWidget {
                 width: 52,
                 height: 52,
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.20),
+                  color: const Color(0xFFFFF3E2),
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: Icon(icon, color: Colors.white, size: 26),
+                child: Icon(icon, color: DassbetColors.orangeDark, size: 26),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -131,14 +138,14 @@ class _OptionCard extends StatelessWidget {
                   children: [
                     Text(titre,
                         style: GoogleFonts.poppins(
-                          color: Colors.white,
+                          color: const Color(0xFF2A2A2A),
                           fontWeight: FontWeight.w800,
                           fontSize: 15.5,
                         )),
                     const SizedBox(height: 3),
                     Text(sousTitre,
                         style: GoogleFonts.poppins(
-                          color: Colors.white.withOpacity(0.8),
+                          color: const Color(0xFF707070),
                           fontWeight: FontWeight.w500,
                           fontSize: 12,
                         )),
@@ -146,7 +153,7 @@ class _OptionCard extends StatelessWidget {
                 ),
               ),
               Icon(Icons.chevron_right_rounded,
-                  color: Colors.white.withOpacity(0.85)),
+                  color: DassbetColors.orangeDark.withOpacity(0.7)),
             ],
           ),
         ),

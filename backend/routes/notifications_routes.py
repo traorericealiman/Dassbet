@@ -47,6 +47,28 @@ def creer_notification(profil_id: str, type_: str, titre: str, message: str,
         current_app.logger.exception("Erreur création notification")
 
 
+# ── Helper interne — supprime l'invitation en attente envoyée à un ──
+# profil pour une partie donnée (utilisé quand l'invitant annule avant
+# que l'invité n'ait répondu, pour la faire disparaître chez lui).
+def supprimer_invitation_notification(profil_id: str, *,
+                                       partie_dames_id: str | None = None,
+                                       partie_gode_id: str | None = None) -> None:
+    try:
+        requete = (
+            supabase.table("notifications")
+            .delete()
+            .eq("profil_id", profil_id)
+            .eq("type", "demande_match")
+        )
+        if partie_dames_id:
+            requete = requete.eq("partie_dames_id", partie_dames_id)
+        if partie_gode_id:
+            requete = requete.eq("partie_gode_id", partie_gode_id)
+        requete.execute()
+    except Exception:
+        current_app.logger.exception("Erreur suppression notification d'invitation")
+
+
 # ── GET /notifications ──────────────────────────────────────────
 # Liste des notifications de l'utilisateur connecté (les plus récentes
 # d'abord), avec le nombre de non lues.

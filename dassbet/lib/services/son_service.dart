@@ -23,7 +23,7 @@ class SonService {
       await _roulement.stop();
       await _roulement.setReleaseMode(ReleaseMode.loop);
       await _roulement.setVolume(0.9);
-      await _roulement.play(AssetSource('sounds/des_roulement.wav'));
+      await _roulement.play(AssetSource('sounds/gode/des_roulement.wav'));
     } catch (_) {
       // Le son ne doit jamais bloquer le jeu s'il échoue à se charger.
     }
@@ -41,7 +41,7 @@ class SonService {
       final lecteur = AudioPlayer();
       await lecteur.setReleaseMode(ReleaseMode.release);
       await lecteur.setVolume(volume);
-      await lecteur.play(AssetSource('sounds/$fichier'));
+      await lecteur.play(AssetSource('sounds/gode/$fichier'));
       lecteur.onPlayerComplete.listen((_) => lecteur.dispose());
     } catch (_) {}
   }

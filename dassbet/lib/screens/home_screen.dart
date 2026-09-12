@@ -4,7 +4,8 @@ import '../services/auth_storage.dart';
 import '../widgets/fond.dart';
 import '../widgets/navbar.dart';
 import '../widgets/app_header.dart';
-import 'amis_screen.dart';
+import '../widgets/dassbet_widgets.dart';
+import 'inviter_amis_screen.dart';
 import 'recharge/recharge_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -64,14 +65,22 @@ class _HomeScreenState extends State<HomeScreen> {
                       icon: Icons.person_add_alt_1_rounded,
                       label: 'Inviter un ami',
                       sublabel: 'Gagnez des bonus à chaque invitation',
-                      onTap: () {},
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const InviterAmisScreen()),
+                      ),
                     ),
                     const SizedBox(height: 12),
                     _ActionRow(
                       icon: Icons.link_rounded,
                       label: 'Ajouter par lien Dassbet',
                       sublabel: 'Connectez-vous via un lien d\u2019invitation',
-                      onTap: () {},
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const InviterAmisScreen()),
+                      ),
                     ),
                     const SizedBox(height: 28),
                     Text(
@@ -128,9 +137,15 @@ class _ActionRow extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.16),
+            color: Colors.white,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white.withOpacity(0.35), width: 1),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.08),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
           child: Row(
             children: [
@@ -138,10 +153,10 @@ class _ActionRow extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.22),
+                  color: const Color(0xFFFFF3E2),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, color: Colors.white, size: 21),
+                child: Icon(icon, color: DassbetColors.orangeDark, size: 21),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -150,14 +165,14 @@ class _ActionRow extends StatelessWidget {
                   children: [
                     Text(label,
                         style: GoogleFonts.poppins(
-                          color: Colors.white,
+                          color: const Color(0xFF2A2A2A),
                           fontWeight: FontWeight.w700,
                           fontSize: 14,
                         )),
                     const SizedBox(height: 1),
                     Text(sublabel,
                         style: GoogleFonts.poppins(
-                          color: Colors.white.withOpacity(0.8),
+                          color: const Color(0xFF707070),
                           fontWeight: FontWeight.w400,
                           fontSize: 11.5,
                         )),
@@ -165,7 +180,7 @@ class _ActionRow extends StatelessWidget {
                 ),
               ),
               Icon(Icons.chevron_right_rounded,
-                  color: Colors.white.withOpacity(0.85), size: 20),
+                  color: DassbetColors.orangeDark.withOpacity(0.7), size: 20),
             ],
           ),
         ),
@@ -214,8 +229,6 @@ class _ModeTriangle extends StatelessWidget {
               icon: Icons.people_alt_rounded,
               colors: const [Color(0xFF3FA9E8), Color(0xFF1E6FD9)],
               size: 92,
-              onTap: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => const AmisScreen())),
             ),
           ),
           // EN LIGNE – bas centre
@@ -247,8 +260,6 @@ class _ModeNode extends StatelessWidget {
   final List<Color> colors;
   final double size;
   final IconData? badge;
-  final VoidCallback? onTap;
-
   const _ModeNode({
     required this.label,
     required this.sublabel,
@@ -256,17 +267,13 @@ class _ModeNode extends StatelessWidget {
     required this.colors,
     required this.size,
     this.badge,
-    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(size),
-        onTap: onTap ?? () {},
-        child: SizedBox(
+    // Purement décoratif : ces modes ne sont pas cliquables (déjà
+    // accessibles via la navbar en bas de l'écran).
+    return SizedBox(
           width: size + 30,
           child: Column(
             children: [
@@ -334,9 +341,7 @@ class _ModeNode extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
+        );
   }
 }
 

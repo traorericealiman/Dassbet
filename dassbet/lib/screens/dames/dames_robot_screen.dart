@@ -193,18 +193,37 @@ class _NiveauTile extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: selected ? Colors.white : Colors.white.withOpacity(0.16),
+          color: Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: selected ? Colors.white : Colors.white.withOpacity(0.3),
-            width: 1.5,
+            color: selected ? DassbetColors.orangeDark : Colors.transparent,
+            width: 2,
           ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(selected ? 0.12 : 0.06),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: Row(
           children: [
-            Icon(icone,
-                color: selected ? DassbetColors.orangeDark : Colors.white,
-                size: 24),
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: selected
+                    ? const Color(0xFFFFF3E2)
+                    : const Color(0xFFF5F5F5),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icone,
+                  color: selected
+                      ? DassbetColors.orangeDark
+                      : const Color(0xFF6E6E6E),
+                  size: 22),
+            ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -214,15 +233,15 @@ class _NiveauTile extends StatelessWidget {
                       style: GoogleFonts.poppins(
                         color: selected
                             ? DassbetColors.orangeDark
-                            : Colors.white,
+                            : const Color(0xFF2A2A2A),
                         fontWeight: FontWeight.w800,
                         fontSize: 14.5,
                       )),
                   Text(description,
                       style: GoogleFonts.poppins(
                         color: selected
-                            ? DassbetColors.orangeDark.withOpacity(0.75)
-                            : Colors.white.withOpacity(0.8),
+                            ? DassbetColors.orangeDark.withOpacity(0.85)
+                            : const Color(0xFF707070),
                         fontWeight: FontWeight.w500,
                         fontSize: 11.5,
                       )),

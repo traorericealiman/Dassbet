@@ -15,12 +15,8 @@ class ApiResult<T> {
 }
 
 class ApiService {
-  // ── URL de base ──────────────────────────────────────────────
-  // En dev local : http://10.0.2.2:5000 (émulateur Android) ou http://localhost:5000 (web/iOS sim)
-  // En prod : remplacez par votre domaine HTTPS.
-  static const String _baseUrl = kDebugMode
-      ? 'http://127.0.0.1:5000' // émulateur Android ↔ localhost
-      : 'https://api.dassbet.com'; // prod HTTPS obligatoire
+
+  static const String _baseUrl = 'http://192.168.2.155:5000';
 
   static const Duration _timeout = Duration(seconds: 15);
 
@@ -386,6 +382,13 @@ class ApiService {
     return _post('/dames/parties/$partieId/refuser', {}, authentifie: true);
   }
 
+  /// Annule une invitation aux dames envoyée (côté invitant), avant que
+  /// l'invité n'ait répondu. Rembourse la mise.
+  static Future<ApiResult<Map<String, dynamic>>> damesAnnulerInvitation(
+      String partieId) {
+    return _post('/dames/parties/$partieId/annuler', {}, authentifie: true);
+  }
+
   /// Récupère l'état actuel d'une partie (plateau, tour, coups légaux…).
   static Future<ApiResult<Map<String, dynamic>>> damesEtatPartie(
       String partieId) {
@@ -456,6 +459,13 @@ class ApiService {
   static Future<ApiResult<Map<String, dynamic>>> godeRefuserInvitation(
       String partieId) {
     return _post('/gode/parties/$partieId/refuser', {}, authentifie: true);
+  }
+
+  /// Annule une invitation au Godé envoyée (côté invitant), avant que
+  /// l'invité n'ait répondu. Rembourse la mise.
+  static Future<ApiResult<Map<String, dynamic>>> godeAnnulerInvitation(
+      String partieId) {
+    return _post('/gode/parties/$partieId/annuler', {}, authentifie: true);
   }
 
   /// Récupère l'état actuel d'une partie de Godé.

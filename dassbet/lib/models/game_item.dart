@@ -16,7 +16,7 @@ class GameItem {
   });
 }
 
-/// Les 4 jeux disponibles pour le moment.
+/// Les 2 jeux disponibles.
 const List<GameItem> kGames = [
   GameItem(
     title: 'DAMES',
@@ -26,24 +26,10 @@ const List<GameItem> kGames = [
     fallbackGradient: [Color(0xFFE0A23B), Color(0xFF8B5A1E)],
   ),
   GameItem(
-    title: 'LUDO',
-    subtitle: 'Multijoueur',
-    imagePath: 'assets/images/ludo.png',
-    fallbackIcon: Icons.casino_rounded,
-    fallbackGradient: [Color(0xFF3FA9E8), Color(0xFF1E6FD9)],
-  ),
-  GameItem(
     title: 'LE GODÉ',
     subtitle: 'Multijoueur',
     imagePath: 'assets/images/gode.png',
     fallbackIcon: Icons.casino_rounded,
     fallbackGradient: [Color(0xFFE8E8E8), Color(0xFFB0B0B0)],
-  ),
-  GameItem(
-    title: 'CARTES',
-    subtitle: 'Belote & +',
-    imagePath: 'assets/images/cartes.jpg',
-    fallbackIcon: Icons.style_rounded,
-    fallbackGradient: [Color(0xFFE0473B), Color(0xFFB0271E)],
   ),
 ];

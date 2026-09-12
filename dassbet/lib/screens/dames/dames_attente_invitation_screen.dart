@@ -27,6 +27,7 @@ class _DamesAttenteInvitationScreenState
     extends State<DamesAttenteInvitationScreen> {
   Timer? _timer;
   String? _erreur;
+  bool _annulationEnCours = false;
 
   @override
   void initState() {
@@ -67,6 +68,19 @@ class _DamesAttenteInvitationScreenState
             '${widget.adversaire} a refusé l\u2019invitation. Votre mise a été remboursée.');
       }
     }
+  }
+
+  /// Annule l'invitation côté serveur (mise remboursée, disparaît chez
+  /// l'invité) avant de quitter l'écran — sauf si elle a déjà été
+  /// acceptée/refusée entre-temps, auquel cas l'annulation est simplement
+  /// ignorée côté serveur.
+  Future<void> _annulerEtQuitter() async {
+    if (_annulationEnCours) return;
+    setState(() => _annulationEnCours = true);
+    _timer?.cancel();
+    await ApiService.damesAnnulerInvitation(widget.partieId);
+    if (!mounted) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
   @override
@@ -120,7 +134,11 @@ class _DamesAttenteInvitationScreenState
               ],
               const SizedBox(height: 32),
               GestureDetector(
-                onTap: () => Navigator.of(context).popUntil((r) => r.isFirst),
+                onTap: _annulationEnCours
+                    ? null
+                    : (_erreur == null
+                        ? _annulerEtQuitter
+                        : () => Navigator.of(context).popUntil((r) => r.isFirst)),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                   decoration: BoxDecoration(

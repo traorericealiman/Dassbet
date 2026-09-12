@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dassbet-flutter-web",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "cd dassbet && flutter run -d chrome --web-port 5173"],
+      "port": 5173
+    }
+  ]
+}

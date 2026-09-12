@@ -8,6 +8,8 @@ import '../../models/partie_gode.dart';
 import '../../widgets/fond.dart';
 import '../../widgets/dassbet_widgets.dart';
 import '../../widgets/gode/de_widget.dart';
+import '../../widgets/resultat_overlay.dart';
+import 'gode_choix_adversaire_screen.dart';
 
 class GodeJeuScreen extends StatefulWidget {
   final String partieId;
@@ -349,8 +351,58 @@ class _GodeJeuScreenState extends State<GodeJeuScreen> {
     }
   }
 
+  /// Relance directement une nouvelle partie contre le robot avec la même
+  /// mise : pas de retour au menu. Pour une partie contre un ami ou via le
+  /// matchmaking, on ne connaît pas assez le contexte pour la relancer à
+  /// l'identique, donc on renvoie vers le choix d'adversaire.
+  Future<void> _rejouer(PartieGode partie) async {
+    if (_actionEnCours) return;
+
+    if (!partie.contreRobot) {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const GodeChoixAdversaireScreen()),
+        (r) => r.isFirst,
+      );
+      return;
+    }
+
+    setState(() => _actionEnCours = true);
+    final result = await ApiService.godeCreerPartieRobot(mise: partie.mise);
+    if (!mounted) return;
+    setState(() => _actionEnCours = false);
+
+    if (result.ok && result.data != null) {
+      final nouvellePartie =
+          PartieGode.fromJson(result.data!['partie'] as Map<String, dynamic>);
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => GodeJeuScreen(
+            partieId: nouvellePartie.id,
+            partieInitiale: nouvellePartie,
+          ),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.erreur ?? 'Impossible de relancer une partie.'),
+          backgroundColor: const Color(0xFFE84C4C),
+        ),
+      );
+    }
+  }
+
+  bool get _afficheResultatPleinEcran =>
+      _partie != null && _partie!.estTerminee && !_sequenceEnCours && !_chargement;
+
   @override
   Widget build(BuildContext context) {
+    // L'écran de résultat s'affiche en plein écran, sans la marge/le fond
+    // orange habituel, pour un effet "grand format" bien plus marquant.
+    if (_afficheResultatPleinEcran) {
+      return Scaffold(body: _buildBody());
+    }
+
     return Fond(
       child: SafeArea(
         child: Padding(
@@ -785,6 +837,7 @@ class _GodeJeuScreenState extends State<GodeJeuScreen> {
     Color couleur;
     String titre;
     String message;
+    bool victoire = false;
 
     final derniere = partie.derniereManche;
 
@@ -796,62 +849,30 @@ class _GodeJeuScreenState extends State<GodeJeuScreen> {
     } else if (partie.jaiGagne) {
       icone = Icons.emoji_events_rounded;
       couleur = const Color(0xFF36D86A);
-      titre = 'Victoire !';
+      titre = 'VICTOIRE !';
       message = derniere != null
           ? 'Score final : ${derniere.totalJ1}–${derniere.totalJ2}. Vous remportez ${partie.gainPotentiel} points.'
           : 'Vous remportez ${partie.gainPotentiel} points.';
+      victoire = true;
     } else {
       icone = Icons.sentiment_dissatisfied_rounded;
       couleur = const Color(0xFFE84C4C);
-      titre = 'Défaite';
+      titre = 'DÉFAITE';
       message = derniere != null
           ? 'Score final : ${derniere.totalJ1}–${derniere.totalJ2}. Vous perdez votre mise de ${partie.mise} points.'
           : 'Vous perdez votre mise de ${partie.mise} points.';
     }
 
-    return Column(
-      children: [
-        _buildTopBar(),
-        Expanded(
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 96,
-                  height: 96,
-                  decoration: BoxDecoration(color: couleur, shape: BoxShape.circle),
-                  child: Icon(icone, color: Colors.white, size: 48),
-                ),
-                const SizedBox(height: 22),
-                Text(titre,
-                    style: GoogleFonts.poppins(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 24,
-                    )),
-                const SizedBox(height: 8),
-                Text(message,
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.poppins(
-                      color: Colors.white.withOpacity(0.9),
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                    )),
-                const SizedBox(height: 32),
-                SizedBox(
-                  width: 240,
-                  child: DassbetButton(
-                    label: 'Retour aux jeux',
-                    trailingIcon: Icons.sports_esports_rounded,
-                    onTap: () => Navigator.of(context).popUntil((r) => r.isFirst),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
+    return ResultatOverlay(
+      icone: icone,
+      couleur: couleur,
+      titre: titre,
+      message: message,
+      victoire: victoire,
+      afficherRejouer: partie.statut != 'annulee',
+      rejouerEnCours: _actionEnCours,
+      onRetour: () => Navigator.of(context).popUntil((r) => r.isFirst),
+      onRejouer: () => _rejouer(partie),
     );
   }
 }

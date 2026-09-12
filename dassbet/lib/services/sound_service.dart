@@ -1,26 +1,73 @@
+import 'dart:async';
+
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/services.dart';
 import 'settings_service.dart';
 
-/// Centralise les retours sonores des jeux (coup joué, victoire, défaite…).
+/// Centralise les retours sonores des jeux (coup joué, prise, victoire…).
 ///
-/// NOTE IMPLÉMENTATION : pour rester léger et fonctionner sans aucun
-/// fichier audio à embarquer, ce service s'appuie sur les sons système
-/// (SystemSound) et le retour haptique. Pour passer à de vrais effets
-/// sonores personnalisés (ex: "clic.mp3", "victoire.mp3"), il suffira
-/// d'ajouter le package `audioplayers`, de déposer les fichiers dans
-/// `assets/sounds/` et de remplacer le corps de chaque méthode ci-dessous
-/// par un appel à AudioPlayer — le reste de l'app (les appels à
-/// SoundService.xxx()) n'aura pas à changer.
+/// Chaque appel crée un lecteur léger et jetable : cela permet à
+/// plusieurs sons de se superposer sans se couper (ex : "prise" suivi
+/// très vite de "tour"), contrairement à un lecteur unique partagé.
 class SoundService {
   SoundService._();
 
   static bool get _actif => SettingsService.sonActif.value;
 
-  /// Coup joué (pion déplacé, carte posée, etc.)
-  static void coup() {
+  static void _jouer(String fichier, {double volume = 1.0}) {
     if (!_actif) return;
-    SystemSound.play(SystemSoundType.click);
+    () async {
+      try {
+        final player = AudioPlayer()
+          ..setReleaseMode(ReleaseMode.release)
+          ..setPlayerMode(PlayerMode.lowLatency)
+          ..setVolume(volume);
+        player.onPlayerComplete.listen((_) => player.dispose());
+        // Filet de sécurité : si "complete" ne se déclenche jamais.
+        unawaited(Future.delayed(const Duration(seconds: 4), () {
+          player.dispose();
+        }));
+        await player.play(AssetSource('sounds/$fichier'));
+      } catch (_) {
+        // Best-effort : un son manqué ne doit jamais casser le jeu.
+      }
+    }();
+  }
+
+  /// Coup joué (déplacement simple, sans prise).
+  static void coup() {
+    _jouer('coup.wav');
     HapticFeedback.lightImpact();
+  }
+
+  /// Vous capturez une pièce adverse (une seule prise).
+  static void prise() {
+    _jouer('prise.wav');
+    HapticFeedback.mediumImpact();
+  }
+
+  /// Vous capturez plusieurs pièces en une chaîne de prises.
+  static void priseMultiple() {
+    _jouer('prise_multiple.wav');
+    HapticFeedback.mediumImpact();
+  }
+
+  /// Une (ou plusieurs) de vos pièces vient d'être prise par
+  /// l'adversaire ou le robot.
+  static void priseSubie() {
+    _jouer('prise_subie.wav');
+    HapticFeedback.heavyImpact();
+  }
+
+  /// Une pièce est promue dame.
+  static void dame() {
+    _jouer('dame.wav');
+    HapticFeedback.mediumImpact();
+  }
+
+  /// C'est maintenant à votre tour de jouer.
+  static void tour() {
+    _jouer('tour.wav', volume: 0.8);
   }
 
   /// Sélection d'une case / d'un élément.
@@ -31,33 +78,29 @@ class SoundService {
 
   /// Victoire d'une partie.
   static void victoire() {
-    if (!_actif) return;
-    SystemSound.play(SystemSoundType.click);
+    _jouer('victoire.wav');
     HapticFeedback.mediumImpact();
   }
 
   /// Défaite d'une partie.
   static void defaite() {
-    if (!_actif) return;
-    SystemSound.play(SystemSoundType.click);
+    _jouer('defaite.wav');
     HapticFeedback.heavyImpact();
   }
 
   /// Partie nulle.
   static void nulle() {
-    if (!_actif) return;
-    SystemSound.play(SystemSoundType.click);
+    _jouer('nulle.wav');
   }
 
-  /// Notification reçue / bouton important.
+  /// Notification reçue / événement important.
   static void notification() {
-    if (!_actif) return;
-    SystemSound.play(SystemSoundType.alert);
+    _jouer('notification.wav');
   }
 
   /// Erreur (coup invalide, action refusée…)
   static void erreur() {
-    if (!_actif) return;
+    _jouer('erreur.wav');
     HapticFeedback.vibrate();
   }
 }

@@ -311,10 +311,15 @@ class _AmiTileDames extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(actif ? 0.16 : 0.08),
+          color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-              color: Colors.white.withOpacity(actif ? 0.30 : 0.15)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(actif ? 0.08 : 0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: Row(
           children: [
@@ -329,7 +334,7 @@ class _AmiTileDames extends StatelessWidget {
                     gradient: LinearGradient(
                       colors: actif
                           ? [const Color(0xFF3FA9E8), const Color(0xFF1E6FD9)]
-                          : [Colors.grey.shade500, Colors.grey.shade700],
+                          : [Colors.grey.shade400, Colors.grey.shade600],
                     ),
                   ),
                   alignment: Alignment.center,
@@ -363,14 +368,18 @@ class _AmiTileDames extends StatelessWidget {
                 children: [
                   Text(ami.prenom,
                       style: GoogleFonts.poppins(
-                        color: Colors.white.withOpacity(actif ? 1 : 0.7),
+                        color: actif
+                            ? const Color(0xFF2A2A2A)
+                            : const Color(0xFF8A8A8A),
                         fontWeight: FontWeight.w700,
                         fontSize: 14.5,
                       )),
                   Text(ami.statutTexte,
                       style: GoogleFonts.poppins(
-                        color: Colors.white.withOpacity(0.65),
-                        fontWeight: FontWeight.w500,
+                        color: ami.enLigne
+                            ? const Color(0xFF1F9E45)
+                            : const Color(0xFF9E9E9E),
+                        fontWeight: FontWeight.w600,
                         fontSize: 11.5,
                       )),
                 ],
@@ -378,7 +387,7 @@ class _AmiTileDames extends StatelessWidget {
             ),
             if (actif)
               const Icon(Icons.sports_esports_rounded,
-                  color: Colors.white, size: 20),
+                  color: DassbetColors.orangeDark, size: 20),
           ],
         ),
       ),

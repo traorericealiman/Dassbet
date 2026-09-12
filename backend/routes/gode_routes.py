@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify, current_app
 from database import supabase
 from middleware import token_requis
-from routes.notifications_routes import creer_notification
+from routes.notifications_routes import creer_notification, supprimer_invitation_notification
 from gode.moteur import lancer_des, total, resoudre_manche
 
 gode_bp = Blueprint("gode", __name__, url_prefix="/gode")
@@ -285,6 +285,39 @@ def refuser_invitation(user_id, partie_id):
 
     except Exception:
         current_app.logger.exception("Erreur refus invitation godé")
+        return jsonify({"erreur": "Erreur serveur"}), 500
+
+
+# ── POST /gode/parties/<id>/annuler ───────────────────────────
+# L'invitant annule une invitation avant que l'invité n'ait répondu :
+# mise remboursée, partie annulée, et la notification d'invitation
+# disparaît chez l'invité.
+@gode_bp.route("/parties/<partie_id>/annuler", methods=["POST"])
+@token_requis
+def annuler_invitation(user_id, partie_id):
+    try:
+        partie, erreur = _partie_ou_404(partie_id, user_id)
+        if erreur:
+            return erreur
+        if partie["statut"] != "en_attente_adversaire":
+            return jsonify({"erreur": "Cette invitation ne peut plus être annulée"}), 409
+        if partie["joueur1_id"] != user_id:
+            return jsonify({"erreur": "Seul l'invitant peut annuler"}), 403
+
+        _ajuster_points(user_id, partie["mise"])  # remboursement
+
+        supabase.table("parties_gode").update({"statut": "annulee"}).eq(
+            "id", partie_id
+        ).execute()
+
+        supprimer_invitation_notification(
+            partie["joueur2_id"], partie_gode_id=partie_id
+        )
+
+        return jsonify({"message": "Invitation annulée"}), 200
+
+    except Exception:
+        current_app.logger.exception("Erreur annulation invitation godé")
         return jsonify({"erreur": "Erreur serveur"}), 500
 
 

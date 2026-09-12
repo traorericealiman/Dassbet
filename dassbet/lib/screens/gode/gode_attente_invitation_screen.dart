@@ -27,6 +27,7 @@ class _GodeAttenteInvitationScreenState
     extends State<GodeAttenteInvitationScreen> {
   Timer? _timer;
   String? _erreur;
+  bool _annulationEnCours = false;
 
   @override
   void initState() {
@@ -67,6 +68,17 @@ class _GodeAttenteInvitationScreenState
             '${widget.adversaire} a refusé l\u2019invitation. Votre mise a été remboursée.');
       }
     }
+  }
+
+  /// Annule l'invitation côté serveur (mise remboursée, disparaît chez
+  /// l'invité) avant de quitter l'écran.
+  Future<void> _annulerEtQuitter() async {
+    if (_annulationEnCours) return;
+    setState(() => _annulationEnCours = true);
+    _timer?.cancel();
+    await ApiService.godeAnnulerInvitation(widget.partieId);
+    if (!mounted) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
   @override
@@ -120,7 +132,11 @@ class _GodeAttenteInvitationScreenState
               ],
               const SizedBox(height: 32),
               GestureDetector(
-                onTap: () => Navigator.of(context).popUntil((r) => r.isFirst),
+                onTap: _annulationEnCours
+                    ? null
+                    : (_erreur == null
+                        ? _annulerEtQuitter
+                        : () => Navigator.of(context).popUntil((r) => r.isFirst)),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                   decoration: BoxDecoration(

@@ -34,6 +34,7 @@ class NotificationDassbet {
   final String message;
   final String? amitieId;
   final String? partieDamesId;
+  final String? partieGodeId;
   final bool lue;
   final DateTime? createdAt;
 
@@ -44,6 +45,7 @@ class NotificationDassbet {
     required this.message,
     required this.amitieId,
     this.partieDamesId,
+    this.partieGodeId,
     required this.lue,
     required this.createdAt,
   });
@@ -56,6 +58,7 @@ class NotificationDassbet {
       message: json['message'] as String? ?? '',
       amitieId: json['amitie_id'] as String?,
       partieDamesId: json['partie_dames_id'] as String?,
+      partieGodeId: json['partie_gode_id'] as String?,
       lue: json['lue'] as bool? ?? false,
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'] as String)
